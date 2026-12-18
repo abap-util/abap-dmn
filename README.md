@@ -1,2 +1,167 @@
 # abap-dmn
-Evaluate DMN decision tables and FEEL expressions purely in ABAP
+
+Evaluate DMN decision tables and FEEL expressions purely in ABAP – business rules without
+BRFplus.
+
+> **Status: plan.** Nothing is built yet. This file says what the project is going to be;
+> [TODO.md](TODO.md) is the list of tasks it is built by, in their order.
+
+## What it is for
+
+A decision model after the OMG standard **DMN** (Decision Model and Notation) holds business
+rules as data: decision tables, the expressions in their cells, and which decision needs which
+input. It is an XML file, drawn in any DMN modeller - a free web modeller is enough - or
+written by hand.
+
+This repository reads such a file and evaluates its decisions with data from ABAP: no add-on,
+no cloud service, no rule server. It covers the typical use of BRFplus - decision tables kept
+outside the code, changed without changing a program - in a form that runs on ABAP Cloud as
+well, where BRFplus is not released as far as is known.
+
+## What it does
+
+- **Read a model**: a DMN file of version 1.3, 1.4 or 1.5 into ABAP data - decisions, input
+  data, item definitions, decision tables, literal expressions and which element requires
+  which.
+- **Decision tables** with every hit policy: UNIQUE, ANY, FIRST, PRIORITY, COLLECT (with SUM,
+  MIN, MAX, COUNT or none), RULE ORDER, OUTPUT ORDER - input values, output values and the
+  priority they give, default outputs, one or several output columns.
+- **FEEL**, the expression language of DMN, in two steps: first **S-FEEL** (simple FEEL), what
+  the cells of a decision table use - comparisons, ranges, lists, `not( )`, `-`, simple
+  arithmetic; then **full FEEL** - `if`, `for`, `some`, `every`, contexts, lists, filters,
+  functions of the standard library, date, time and duration.
+- **The decision requirements graph**: a decision that needs another decision or input data
+  is evaluated after them, each once.
+- **Input from ABAP**: a structure whose components are the input data, or name/value pairs.
+  The result comes back as a FEEL value that writes itself into ABAP data.
+- **Errors are results, not dumps**: an expression that cannot be evaluated gives null and a
+  message, as the standard says. Only a file that is no DMN model at all raises.
+
+```abap
+" the model: a decision table "Discount" over the input data "Customer" and "Order Amount"
+"
+"   U | Customer   | Order Amount | Discount
+"   1 | "Business" | >= 1000      | 0.10
+"   2 | "Business" | < 1000       | 0.05
+"   3 | "Private"  | -            | 0
+TYPES:
+  BEGIN OF ty_s_order,
+    customer     TYPE string,
+    order_amount TYPE p LENGTH 15 DECIMALS 2,
+  END OF ty_s_order.
+
+DATA(lo_dmn) = zabaputil_cl_util_dmn=>load( lv_xml ).
+
+" input from a structure: a component matches an input data by its name
+" (case and blanks aside: ORDER_AMOUNT is "Order Amount")
+DATA(ls_result) = lo_dmn->evaluate( decision = `Discount`
+                                    input    = VALUE ty_s_order( customer     = `Business`
+                                                                 order_amount = `1500.00` ) ).
+
+DATA lv_discount TYPE p LENGTH 5 DECIMALS 2.
+ls_result-value->to_abap( CHANGING data = lv_discount ).   " 0.10
+
+" the same with name/value pairs - each value a FEEL literal
+ls_result = lo_dmn->evaluate_pairs(
+  decision = `Discount`
+  t_pair   = VALUE #( ( name = `Customer`     value = `"Business"` )
+                      ( name = `Order Amount` value = `1500` ) ) ).
+
+" what went wrong, if anything: a message per cell or decision that could not be evaluated
+LOOP AT ls_result-t_message INTO DATA(ls_message).
+  " ls_message-severity, -code, -element, -text
+ENDLOOP.
+```
+
+## How it is built
+
+| Part | Does |
+| --- | --- |
+| Model | The DMN file as ABAP data, read from the XML |
+| Value | A FEEL value: null, number, string, boolean, date and time, duration, list, context, range, function |
+| FEEL | The expression language: a parser and an evaluator - S-FEEL first, full FEEL later |
+| Decision table | The rules, the hit policies, the default outputs |
+| Graph | The order of the decisions and the inputs each one sees |
+| Data | ABAP data to FEEL values and back |
+
+### No SAP API in the classes
+
+What is system-specific - reading XML, the type of an ABAP data object - goes through a copy of
+the context class of [abap-util/technical-api](https://github.com/abap-util/technical-api),
+trimmed to what is needed. abapGit installs this repository alone.
+
+### Releases
+
+`main` runs on ABAP Cloud and on Standard ABAP from 7.50 on; the branch `702` is generated
+from it.
+
+## Checked without an SAP system
+
+- abaplint at 7.50, as ABAP Cloud and downported to 7.02; the ABAP Unit tests under the
+  transpiler.
+- **The DMN TCK** (Technology Compatibility Kit, [dmn-tck/tck](https://github.com/dmn-tck/tck),
+  Apache 2.0) is the measure: its models and expected results, sorted by compliance level, run
+  through the transpiled classes in a workflow on every pull request. Every test case is
+  passed, failed or not supported - the last when the engine itself reports a feature it does
+  not have. The number is written here with the commit of the TCK it was measured at. The
+  library is **not** called compliant with a level of DMN unless it passes every test case of
+  that level.
+
+A green run proves that the code parses, lints and evaluates the TCK under the transpiler - not
+that a system activates it.
+
+## The work of others
+
+| What | Licence | How it is used |
+| --- | --- | --- |
+| The DMN standard (OMG) | Specification | The behaviour is written from it; its text is not copied |
+| The DMN TCK | Apache 2.0 | Downloaded at a pinned commit in a workflow and run; **not committed**. The models of the unit tests are this repository's own |
+| technical-api | MIT | A renamed copy of its context class and exception |
+
+## Not in scope
+
+- **A modeller.** Models are drawn elsewhere; an editor for decision tables in abap2UI5 is a
+  repository of its own, [abap2UI5-addons/app-dmn-editor](https://github.com/abap2UI5-addons/app-dmn-editor).
+- **Storing models** in the system: where the XML comes from - a file, a table, a MIME object -
+  is the caller's business.
+- **Reading data** from the database inside a decision: the caller hands the input in.
+- **The diagram** (DMNDI): shapes and edges are read past, not evaluated.
+- **PMML** and other expression languages than FEEL.
+
+## Phases
+
+1. **The repository**: build setup, workflows, the context class.
+2. **The model**: a DMN file of version 1.3 to 1.5 read into ABAP data.
+3. **S-FEEL and decision tables**: the cells of decision tables, every hit policy, literal
+   expressions in S-FEEL, the decision requirements graph, input from a structure and from
+   name/value pairs.
+4. **The TCK in a workflow**: the report per test case, the number in this file.
+5. **Full FEEL**: the whole grammar, date, time and duration, the standard library, functions
+   and item definitions with type checks.
+6. **Boxed expressions**: context, invocation, list, relation, function definition, and the
+   conditional, iterator and filter of DMN 1.4 and 1.5.
+7. **Business knowledge models and decision services.**
+8. **A validator**: what a model uses that the engine does not support, before it is
+   evaluated.
+9. **Documentation and a demo.**
+10. **An editor** for decision tables in abap2UI5 - in
+    [abap2UI5-addons/app-dmn-editor](https://github.com/abap2UI5-addons/app-dmn-editor), not
+    here.
+
+## Open questions
+
+- **Numbers**: FEEL numbers are decimals of 34 digits. `decfloat34` holds them - is it there on
+  every 7.02 the downport is meant for, and how does a result go into a packed number that is
+  too short?
+- **Names**: FEEL names may hold blanks (`Order Amount`), ABAP names may not. Is matching
+  `ORDER_AMOUNT` to `Order Amount` enough, or does a caller need a mapping of its own?
+- **Performance**: a model is parsed once per `load( )`. Is a cache across calls needed, and
+  where - the caller's or this repository's?
+- **Date and time**: FEEL has time zones and durations of days and of months. Which ABAP types
+  hold them down to 7.02?
+- **Versions**: DMN 1.6 is on its way. Read it as soon as the TCK has it, or wait for the
+  release?
+
+## License
+
+MIT - see [LICENSE](LICENSE).
