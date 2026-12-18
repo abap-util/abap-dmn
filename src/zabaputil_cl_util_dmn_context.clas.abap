@@ -467,6 +467,26 @@ CLASS zabaputil_cl_util_dmn_context DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
+    "! is the type an ABAP boolean (ABAP_BOOL, XSDBOOLEAN, BOOLE_D, ...)
+    "! @parameter val    | a data object of the type in question; decided by the name of its type, not by its value
+    "! @parameter result | abap_true for ABAP_BOOL, ABAP_BOOLEAN, XSDBOOLEAN, BOOLEAN and BOOLE_D; abap_false for any other type, a plain c length 1 too
+    CLASS-METHODS rtti_check_boolean
+      IMPORTING
+        val           TYPE any
+      RETURNING
+        VALUE(result) TYPE abap_bool.
+
+    "! True if the type descriptor is one of the boolean DDIC types.
+    "! Never raises: abap_false for an unbound descriptor and for every
+    "! type that is not elementary.
+    "! @parameter descr  | the type descriptor; unbound gives abap_false
+    "! @parameter result | abap_true for ABAP_BOOL, ABAP_BOOLEAN, XSDBOOLEAN, BOOLEAN and BOOLE_D - decided by the absolute name of the type
+    CLASS-METHODS rtti_check_boolean_descr
+      IMPORTING
+        descr         TYPE REF TO cl_abap_typedescr
+      RETURNING
+        VALUE(result) TYPE abap_bool.
+
   PROTECTED SECTION.
 
     " Whether an elementary type can carry more significant digits than the
@@ -2587,6 +2607,30 @@ CLASS zabaputil_cl_util_dmn_context IMPLEMENTATION.
                        |nor CL_ABAP_CONV_IN_CE could convert here|
             previous = lx_first.
     ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD rtti_check_boolean.
+
+    result = rtti_check_boolean_descr( cl_abap_typedescr=>describe_by_data( val ) ).
+
+  ENDMETHOD.
+
+  METHOD rtti_check_boolean_descr.
+
+    IF descr IS NOT BOUND OR descr->kind <> cl_abap_typedescr=>kind_elem.
+      RETURN.
+    ENDIF.
+
+    CASE descr->absolute_name.
+      WHEN `\TYPE-POOL=ABAP\TYPE=ABAP_BOOL`
+          OR `\TYPE=ABAP_BOOL`
+          OR `\TYPE=ABAP_BOOLEAN`
+          OR `\TYPE=XSDBOOLEAN`
+          OR `\TYPE=BOOLEAN`
+          OR `\TYPE=BOOLE_D`.
+        result = abap_true.
+    ENDCASE.
 
   ENDMETHOD.
 

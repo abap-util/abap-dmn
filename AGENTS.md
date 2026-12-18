@@ -145,6 +145,12 @@ Choices TODO.md left open, and what was taken.
   `to_string( )` is its canonical text - the TCK runner compares results by it.
 - **`xsdbool( )` not as the argument of a method call** in a class whose methods are called
   like functions: the downport to 7.02 fails on it. Assign it to a variable first.
+- **ABAP names and FEEL names** (task 2.4): a component of ABAP data matches a name of the
+  model when both are equal apart from case, blanks, underscores and hyphens (`ORDER_AMOUNT`
+  is `Order Amount`); a component no name matches is named in lower case. The type of a data
+  object is decided by `rtti_get_type_kind( )` and `rtti_check_boolean( )` of the context
+  class - no RTTI class is named here. A time, bytes and an object reference have no FEEL
+  value yet and give null.
 - **One pull request for phases 0 to 3**, one commit per task in it - the owner reviews and
   merges the whole.
 

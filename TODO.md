@@ -141,7 +141,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
   ... )`, a comparison with an endpoint (`< 5`, `>= Limit`), an interval (`[1..5]`, `(1..5)`,
   `]1..5[`), a literal or a name compared for equality, `null`.
   *Done when:* tests cover each form, with numbers, strings, booleans and dates.
-- [ ] **2.4 `zabaputil_cl_util_dmn_data`.** `from_abap( data )` turns ABAP data into a value: a
+- [x] **2.4 `zabaputil_cl_util_dmn_data`.** `from_abap( data )` turns ABAP data into a value: a
   number type into a number, a character type into a string, a boolean (`abap_bool` and its
   kin) into a boolean, a date into a date, a structure into a context, a table into a list.
   `to_abap( value CHANGING data )` the other way round. The type of a data object is asked of

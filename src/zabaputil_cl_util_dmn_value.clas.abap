@@ -175,6 +175,12 @@ CLASS zabaputil_cl_util_dmn_value DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
+    "! The value written into ABAP data, as zabaputil_cl_util_dmn_data=>to_abap( )
+    "! @parameter data | the ABAP data
+    METHODS to_abap
+      CHANGING
+        data TYPE any.
+
   PRIVATE SECTION.
 
     CLASS-DATA go_null TYPE REF TO zabaputil_cl_util_dmn_value.
@@ -458,6 +464,13 @@ CLASS zabaputil_cl_util_dmn_value IMPLEMENTATION.
         result = |\{{ concat_lines_of( table = lt_part
                                        sep   = `, ` ) }\}|.
     ENDCASE.
+
+  ENDMETHOD.
+
+  METHOD to_abap.
+
+    zabaputil_cl_util_dmn_data=>to_abap( EXPORTING value = me
+                                         CHANGING  data  = data ).
 
   ENDMETHOD.
 
