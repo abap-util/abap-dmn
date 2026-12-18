@@ -161,7 +161,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
   evaluated by 2.2; a decision of a kind the engine does not know gives null and a message of
   code `UNSUPPORTED`.
   *Done when:* tests evaluate a chain of three decisions and report a cycle.
-- [ ] **2.7 The facade.** `zabaputil_cl_util_dmn=>load( xml )` returns an instance;
+- [x] **2.7 The facade.** `zabaputil_cl_util_dmn=>load( xml )` returns an instance;
   `evaluate( decision input )` takes the input from a structure (a component matches an input
   data by its name, case, blanks and underscores aside), `evaluate_pairs( decision t_pair )`
   from name/value pairs whose values are FEEL literals, `evaluate_values( decision t_value )`

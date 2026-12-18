@@ -162,6 +162,12 @@ Choices TODO.md left open, and what was taken.
   decision with a knowledge requirement gives null and `UNSUPPORTED` until business
   knowledge models are built (task 6.1); one without an expression gives null and
   `NO_EXPRESSION`.
+- **The facade** (task 2.7): `load( xml )` takes the file as a `string` and returns an
+  instance (`CREATE PRIVATE`); `evaluate( )`, `evaluate_pairs( )` and `evaluate_values( )`
+  return `ty_s_result` - the value, the decisions on the way and the messages - and never
+  raise. The value of a pair is a FEEL expression evaluated without a scope, so a literal
+  in practice. An input name matches an input data as an ABAP component does (case, blanks,
+  underscores, hyphens aside).
 - **One pull request for phases 0 to 3**, one commit per task in it - the owner reviews and
   merges the whole.
 
