@@ -107,7 +107,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
     (input entries and output entries as text, annotations).
 
   *Done when:* a test builds a model with `VALUE #( )`.
-- [ ] **1.2 `zabaputil_cl_util_dmn_parse=>parse( xml )`** returns `ty_s_definitions` from the
+- [x] **1.2 `zabaputil_cl_util_dmn_parse=>parse( xml )`** returns `ty_s_definitions` from the
   XML (a `string`): definitions, input data, decisions with their information requirements
   (`requiredDecision`, `requiredInput`, `href="#id"`), item definitions, literal expressions
   and decision tables. XML is read only through the context class. Elements the model has no
