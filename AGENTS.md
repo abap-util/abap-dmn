@@ -138,6 +138,13 @@ Choices TODO.md left open, and what was taken.
 
 - **Placeholder of task 0.1**: the facade itself, with a constant `product` (a constant
   called `name` does not transpile - it clashes with the `name` of a JavaScript class).
+- **Numbers are `decfloat34`** (task 2.1): the 34 digits of decimal128 that FEEL asks for.
+  The transpiler computes them with 34 digits as well; the downport keeps the type.
+- **A value is an object** (`zabaputil_cl_util_dmn_value`, task 2.1): lists and contexts nest,
+  which a deep structure cannot; the object does not change once it is created.
+  `to_string( )` is its canonical text - the TCK runner compares results by it.
+- **`xsdbool( )` not as the argument of a method call** in a class whose methods are called
+  like functions: the downport to 7.02 fails on it. Assign it to a variable first.
 - **One pull request for phases 0 to 3**, one commit per task in it - the owner reviews and
   merges the whole.
 

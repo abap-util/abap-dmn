@@ -121,7 +121,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
 
 ## 2 - S-FEEL and decision tables
 
-- [ ] **2.1 `zabaputil_cl_util_dmn_value`.** A FEEL value: kind (null, number, string, boolean,
+- [x] **2.1 `zabaputil_cl_util_dmn_value`.** A FEEL value: kind (null, number, string, boolean,
   date, list, context - more kinds follow in phase 4), factories (`null( )`, `number( )`,
   `string( )`, `boolean( )`, `date( )`, `list( )`, `context( )`), `equals( )` and `compare( )`
   as FEEL defines them (null where they are not defined), and `to_string( )`: the value as a
