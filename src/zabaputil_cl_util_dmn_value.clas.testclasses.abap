@@ -13,6 +13,8 @@ CLASS ltcl_value DEFINITION FINAL
     METHODS equals_context FOR TESTING.
     METHODS compare FOR TESTING.
     METHODS context FOR TESTING.
+    METHODS from_string FOR TESTING.
+    METHODS quoted_names FOR TESTING.
 
     METHODS assert_equals
       IMPORTING
@@ -195,6 +197,44 @@ CLASS ltcl_value IMPLEMENTATION.
     cl_abap_unit_assert=>assert_false( lo_context->has( `c` ) ).
     cl_abap_unit_assert=>assert_true( lo_context->get( `c` )->is_null( ) ).
     cl_abap_unit_assert=>assert_true( zabaputil_cl_util_dmn_value=>number( 1 )->get( `a` )->is_null( ) ).
+
+  ENDMETHOD.
+
+  METHOD from_string.
+
+    DATA(lt_text) = VALUE string_table(
+      ( `null` ) ( `true` ) ( `false` ) ( `-1500.25` ) ( `0` ) ( `"say \"hi\""` ) ( `date("2024-01-31")` )
+      ( `[]` ) ( `{}` ) ( `[1, "a", null, [true]]` )
+      ( `{Status: "Approved", Order Amount: 1500, Lines: [{Quantity: 2}, {Quantity: 1}]}` ) ).
+    LOOP AT lt_text INTO DATA(lv_text).
+      cl_abap_unit_assert=>assert_equals( exp = lv_text
+                                          act = zabaputil_cl_util_dmn_value=>from_string( lv_text )->to_string( )
+                                          msg = lv_text ).
+    ENDLOOP.
+
+    " other spellings of the same value
+    cl_abap_unit_assert=>assert_equals( exp = `{a: 1.5, b: [1, 2]}`
+                                        act = zabaputil_cl_util_dmn_value=>from_string( ` { "a" : 1.50 ,b:[ 1,2 ] } ` )->to_string( ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `1000`
+                                        act = zabaputil_cl_util_dmn_value=>from_string( `1E3` )->to_string( ) ).
+
+    " no value
+    LOOP AT VALUE string_table( ( `` ) ( `[1, 2` ) ( `{a 1}` ) ( `"open` ) ( `1 2` ) ( `nothing` ) ) INTO lv_text.
+      cl_abap_unit_assert=>assert_true( act = zabaputil_cl_util_dmn_value=>from_string( lv_text )->is_null( )
+                                        msg = lv_text ).
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD quoted_names.
+
+    DATA(lo_context) = zabaputil_cl_util_dmn_value=>context( VALUE #(
+                           ( name = `a: b` value = zabaputil_cl_util_dmn_value=>number( 1 ) )
+                           ( name = `` value = zabaputil_cl_util_dmn_value=>number( 2 ) ) ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `{"a: b": 1, "": 2}`
+                                        act = lo_context->to_string( ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `{"a: b": 1, "": 2}`
+                                        act = zabaputil_cl_util_dmn_value=>from_string( lo_context->to_string( ) )->to_string( ) ).
 
   ENDMETHOD.
 

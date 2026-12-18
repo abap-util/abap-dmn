@@ -189,6 +189,11 @@ CLASS zabaputil_cl_util_dmn IMPLEMENTATION.
                       value = ls_value-value ) INTO TABLE lt_entry.
     ENDLOOP.
 
+    IF line_exists( ms_model-t_skipped[ table_line = `import` ] ).
+      feel->add_message( code = zabaputil_cl_util_dmn_feel=>cs_code-unsupported
+                         text = |the model imports other models - imports are not supported yet| ).
+    ENDIF.
+
     DATA(lo_graph) = NEW zabaputil_cl_util_dmn_graph( model = ms_model
                                                       input = zabaputil_cl_util_dmn_value=>context( lt_entry )
                                                       feel  = feel ).

@@ -487,6 +487,17 @@ CLASS zabaputil_cl_util_dmn_context DEFINITION
       RETURNING
         VALUE(result) TYPE abap_bool.
 
+    "! Bytes from their hexadecimal text (48656C6C6F).
+    "! Raises for a text with another character than 0-9, A-F and a-f and
+    "! for an odd number of digits.
+    "! @parameter val    | two hex digits per byte, upper or lower case; blanks at both ends are removed
+    "! @parameter result | the bytes; empty for an empty text
+    CLASS-METHODS conv_get_xstring_by_hex
+      IMPORTING
+        val           TYPE clike
+      RETURNING
+        VALUE(result) TYPE xstring.
+
   PROTECTED SECTION.
 
     " Whether an elementary type can carry more significant digits than the
@@ -2631,6 +2642,20 @@ CLASS zabaputil_cl_util_dmn_context IMPLEMENTATION.
           OR `\TYPE=BOOLE_D`.
         result = abap_true.
     ENDCASE.
+
+  ENDMETHOD.
+
+  METHOD conv_get_xstring_by_hex.
+
+    DATA(lv_hex) = to_upper( c_trim( val ) ).
+    " the conversion of a text to bytes stops at the first character that
+    " is no hex digit and drops a last single digit - without a word
+    IF lv_hex CN `0123456789ABCDEF` OR strlen( lv_hex ) MOD 2 <> 0.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error
+        EXPORTING
+          val = |CONV_GET_XSTRING_BY_HEX: { lv_hex } is no hexadecimal text of whole bytes|.
+    ENDIF.
+    result = lv_hex.
 
   ENDMETHOD.
 

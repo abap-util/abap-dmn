@@ -107,6 +107,12 @@ CLASS zabaputil_cl_util_dmn_feel DEFINITION
     "! closes the interval, it is no filter
     DATA mv_endpoint TYPE abap_bool.
 
+    "! The functions of the standard library whose names hold blanks - the
+    "! parser has to know them to read get value( ... ) as one name
+    CLASS-METHODS functions
+      RETURNING
+        VALUE(result) TYPE string_table.
+
     METHODS prepare
       IMPORTING
         text  TYPE string
@@ -245,6 +251,20 @@ CLASS zabaputil_cl_util_dmn_feel DEFINITION
       RETURNING
         VALUE(result) TYPE REF TO zabaputil_cl_util_dmn_value.
 
+    "! The character of a Unicode code point
+    CLASS-METHODS code_point
+      IMPORTING
+        value         TYPE i
+      RETURNING
+        VALUE(result) TYPE string.
+
+    "! The number of hex digits, upper case; -1 for a text that is none
+    CLASS-METHODS hex_value
+      IMPORTING
+        hex           TYPE string
+      RETURNING
+        VALUE(result) TYPE i.
+
     METHODS char_at
       IMPORTING
         pos           TYPE i
@@ -371,6 +391,7 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
     mv_pos  = 0.
     collect_names( value = scope
                    depth = 0 ).
+    INSERT LINES OF functions( ) INTO TABLE mt_name.
     SORT mt_name BY table_line.
     DELETE ADJACENT DUPLICATES FROM mt_name.
     " the longest name first: Order Amount before Order
@@ -386,6 +407,19 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
       DELETE mt_name INDEX lv_longest.
     ENDWHILE.
     mt_name = lt_sorted.
+
+  ENDMETHOD.
+
+  METHOD functions.
+
+    result = VALUE #(
+      ( `date and time` ) ( `years and months duration` ) ( `string length` ) ( `upper case` )
+      ( `lower case` ) ( `substring before` ) ( `substring after` ) ( `starts with` ) ( `ends with` )
+      ( `string join` ) ( `list contains` ) ( `insert before` ) ( `index of` ) ( `distinct values` )
+      ( `list replace` ) ( `round up` ) ( `round down` ) ( `round half up` ) ( `round half down` )
+      ( `day of year` ) ( `day of week` ) ( `month of year` ) ( `week of year` ) ( `get value` )
+      ( `get entries` ) ( `context put` ) ( `context merge` ) ( `met by` ) ( `overlaps before` )
+      ( `overlaps after` ) ( `finished by` ) ( `started by` ) ( `is defined` ) ).
 
   ENDMETHOD.
 
@@ -411,6 +445,61 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
                          depth = depth + 1 ).
         ENDLOOP.
     ENDCASE.
+
+  ENDMETHOD.
+
+  METHOD code_point.
+
+    " the code point written as UTF-8, its bytes read as text
+    DATA lv_hex  TYPE string.
+    DATA lv_byte TYPE x LENGTH 1.
+
+    DATA(lv_value) = value.
+
+    IF lv_value < 128.
+      lv_byte = lv_value.
+      lv_hex = |{ lv_byte }|.
+    ELSEIF lv_value < 2048.
+      lv_byte = 192 + lv_value DIV 64.
+      lv_hex = |{ lv_byte }|.
+      lv_byte = 128 + lv_value MOD 64.
+      lv_hex = |{ lv_hex }{ lv_byte }|.
+    ELSEIF lv_value < 65536.
+      lv_byte = 224 + lv_value DIV 4096.
+      lv_hex = |{ lv_byte }|.
+      lv_byte = 128 + ( lv_value DIV 64 ) MOD 64.
+      lv_hex = |{ lv_hex }{ lv_byte }|.
+      lv_byte = 128 + lv_value MOD 64.
+      lv_hex = |{ lv_hex }{ lv_byte }|.
+    ELSE.
+      lv_byte = 240 + lv_value DIV 262144.
+      lv_hex = |{ lv_byte }|.
+      lv_byte = 128 + ( lv_value DIV 4096 ) MOD 64.
+      lv_hex = |{ lv_hex }{ lv_byte }|.
+      lv_byte = 128 + ( lv_value DIV 64 ) MOD 64.
+      lv_hex = |{ lv_hex }{ lv_byte }|.
+      lv_byte = 128 + lv_value MOD 64.
+      lv_hex = |{ lv_hex }{ lv_byte }|.
+    ENDIF.
+
+    result = zabaputil_cl_util_dmn_context=>conv_get_string_by_xstring(
+                 zabaputil_cl_util_dmn_context=>conv_get_xstring_by_hex( lv_hex ) ).
+
+  ENDMETHOD.
+
+  METHOD hex_value.
+
+    DATA(lv_digits) = hex.
+    IF lv_digits IS INITIAL OR lv_digits CN `0123456789ABCDEF`.
+      result = -1.
+      RETURN.
+    ENDIF.
+    WHILE strlen( lv_digits ) > 0.
+      result = result * 16 + find( val = `0123456789ABCDEF`
+                                   sub = lv_digits(1) ).
+      lv_digits = substring( val = lv_digits
+                             off = 1 ).
+    ENDWHILE.
 
   ENDMETHOD.
 
@@ -547,6 +636,32 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
               lv_value = lv_value && |\r|.
             WHEN `"` OR `\` OR `'`.
               lv_value = lv_value && char_at( lv_end ).
+            WHEN `u` OR `U`.
+              " \u and four hex digits, \U and six
+              DATA(lv_digits) = COND i( WHEN char_at( lv_end ) = `u` THEN 4 ELSE 6 ).
+              DATA(lv_hex) = to_upper( substring( val = mv_text
+                                                  off = lv_end + 1
+                                                  len = nmin( val1 = lv_digits
+                                                              val2 = lv_length - lv_end - 1 ) ) ).
+              IF strlen( lv_hex ) <> lv_digits OR lv_hex CN `0123456789ABCDEF`.
+                RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error
+                  EXPORTING
+                    val = |{ cs_code-parse_error } - \\{ char_at( lv_end ) } needs { lv_digits } hex digits|.
+              ENDIF.
+              DATA(lv_code) = hex_value( lv_hex ).
+              lv_end = lv_end + lv_digits.
+              " a high surrogate and the low one behind it are one code point
+              IF lv_code >= 55296 AND lv_code <= 56319 AND lv_end + 6 < lv_length
+                  AND char_at( lv_end + 1 ) = `\` AND to_upper( char_at( lv_end + 2 ) ) = `U`.
+                DATA(lv_low) = hex_value( to_upper( substring( val = mv_text
+                                                               off = lv_end + 3
+                                                               len = 4 ) ) ).
+                IF lv_low >= 56320 AND lv_low <= 57343.
+                  lv_code = 65536 + ( lv_code - 55296 ) * 1024 + ( lv_low - 56320 ).
+                  lv_end = lv_end + 6.
+                ENDIF.
+              ENDIF.
+              lv_value = lv_value && code_point( lv_code ).
             WHEN OTHERS.
               lv_value = lv_value && `\` && char_at( lv_end ).
           ENDCASE.
@@ -707,7 +822,7 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
 
   METHOD parse_multiplicative.
 
-    result = parse_unary( ).
+    result = parse_power( ).
     DO.
       DATA(ls_token) = peek( ).
       IF ls_token-kind <> `op` OR ( ls_token-text <> `*` AND ls_token-text <> `/` ).
@@ -716,25 +831,27 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
       mv_pos = ls_token-end.
       result = add_node( kind    = `binary`
                          text    = ls_token-text
-                         t_child = VALUE #( ( result ) ( parse_unary( ) ) ) ).
+                         t_child = VALUE #( ( result ) ( parse_power( ) ) ) ).
     ENDDO.
 
   ENDMETHOD.
 
   METHOD parse_unary.
 
+    " the minus binds tighter than **: -3 ** 2 is 9
     IF accept( `-` ) = abap_true.
       result = add_node( kind    = `negate`
                          t_child = VALUE #( ( parse_unary( ) ) ) ).
     ELSE.
-      result = parse_power( ).
+      result = parse_postfix( ).
     ENDIF.
 
   ENDMETHOD.
 
   METHOD parse_power.
 
-    result = parse_postfix( ).
+    " ** is left-associative: 3 ** 4 ** 5 is (3 ** 4) ** 5
+    result = parse_unary( ).
     WHILE accept( `**` ) = abap_true.
       result = add_node( kind    = `binary`
                          text    = `**`
@@ -946,6 +1063,9 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
       WHEN `path`.
         DATA(lo_base) = eval( node  = ls_node-t_child[ 1 ]
                               scope = scope ).
+        IF lo_base->kind = zabaputil_cl_util_dmn_value=>cs_kind-date.
+          unsupported( |the property { ls_node-text } of a date| ).
+        ENDIF.
         result = lo_base->get( ls_node-text ).
 
       WHEN `negate`.
@@ -1255,6 +1375,19 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
         IF lo_value->kind = zabaputil_cl_util_dmn_value=>cs_kind-boolean
             AND input->kind <> zabaputil_cl_util_dmn_value=>cs_kind-boolean.
           result = lo_value.
+          RETURN.
+        ENDIF.
+        " an expression that gives a list: the input is one of its items
+        IF lo_value->kind = zabaputil_cl_util_dmn_value=>cs_kind-list
+            AND input->kind <> zabaputil_cl_util_dmn_value=>cs_kind-list.
+          LOOP AT lo_value->t_item INTO DATA(lo_item).
+            DATA(lo_same) = input->equals( lo_item ).
+            IF lo_same->kind = zabaputil_cl_util_dmn_value=>cs_kind-boolean AND lo_same->value_boolean = abap_true.
+              result = lo_same.
+              RETURN.
+            ENDIF.
+          ENDLOOP.
+          result = zabaputil_cl_util_dmn_value=>boolean( abap_false ).
           RETURN.
         ENDIF.
         result = input->equals( lo_value ).

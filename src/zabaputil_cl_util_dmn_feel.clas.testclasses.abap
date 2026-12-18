@@ -47,6 +47,8 @@ CLASS ltcl_expression IMPLEMENTATION.
       ( name = `isAffordable` value = zabaputil_cl_util_dmn_value=>boolean( abap_true ) )
       ( name = `Nothing` value = zabaputil_cl_util_dmn_value=>null( ) )
       ( name = `Since` value = zabaputil_cl_util_dmn_value=>date( '20240131' ) )
+      ( name = `Sizes` value = zabaputil_cl_util_dmn_value=>list( VALUE #( ( zabaputil_cl_util_dmn_value=>number( 5 ) )
+                                                                           ( zabaputil_cl_util_dmn_value=>number( 7 ) ) ) ) )
       ( name = `Applicant` value = zabaputil_cl_util_dmn_value=>context( VALUE #(
           ( name = `Monthly Income` value = zabaputil_cl_util_dmn_value=>number( 2000 ) )
           ( name = `name` value = zabaputil_cl_util_dmn_value=>string( `ACME GmbH` ) ) ) ) ) ) ).
@@ -130,6 +132,10 @@ CLASS ltcl_expression IMPLEMENTATION.
     assert( expression = `10 + 20 / -5 - 3`  exp = `3` ).
     assert( expression = `10 + 20 / (-5 - 3)` exp = `7.5` ).
     assert( expression = `1 + 2 = 3 and 2 < 3` exp = `true` ).
+    " ** is left-associative, and the minus binds tighter
+    assert( expression = `3 ** 4 ** 5`         exp = `3486784401` ).
+    assert( expression = `-3 ** 2`             exp = `9` ).
+    assert( expression = `2 * -3 ** 2`         exp = `18` ).
 
   ENDMETHOD.
 
@@ -137,6 +143,11 @@ CLASS ltcl_expression IMPLEMENTATION.
 
     assert( expression = `"You are " + Customer`    exp = `"You are Business"` ).
     assert( expression = `"say \"hi\""`             exp = `"say \"hi\""` ).
+    assert( expression = `"\u00e4" = "ä"`           exp = `true` ).
+    assert( expression = `"\U0000E4" = "ä"`         exp = `true` ).
+    assert( expression = `"\u20AC1"`                exp = `"€1"` ).
+    " a surrogate pair is one character
+    assert( expression = `"\uD83D\uDCA9" = "\U01F4A9"` exp = `true` ).
     assert( expression = `"a" + 1`                  exp = `null` ).
     cl_abap_unit_assert=>assert_equals( exp = `TYPE_ERROR`
                                         act = mo_feel->t_message[ 1 ]-code ).
@@ -210,12 +221,14 @@ CLASS ltcl_expression IMPLEMENTATION.
     assert( expression = `{a: 1}`                     exp = `null` ).
     assert( expression = `sum(1, 2)`                  exp = `null` ).
     assert( expression = `Age between 1 and 2`        exp = `null` ).
+    assert( expression = `get value({a: 1}, "a")`     exp = `null` ).
+    assert( expression = `Since.year`                 exp = `null` ).
     LOOP AT mo_feel->t_message INTO DATA(ls_message).
       cl_abap_unit_assert=>assert_equals( exp = `UNSUPPORTED`
                                           act = ls_message-code
                                           msg = ls_message-text ).
     ENDLOOP.
-    cl_abap_unit_assert=>assert_equals( exp = 5
+    cl_abap_unit_assert=>assert_equals( exp = 7
                                         act = lines( mo_feel->t_message ) ).
 
   ENDMETHOD.
@@ -352,6 +365,9 @@ CLASS ltcl_test IMPLEMENTATION.
     DATA(lo_7) = zabaputil_cl_util_dmn_value=>number( 7 ).
     assert( tests = `<5, [6..8], >100` input = lo_7 exp = `true` ).
     assert( tests = `<5, >100`         input = lo_7 exp = `false` ).
+    " an expression that gives a list: the input is one of its items
+    assert( tests = `Sizes`            input = lo_7 exp = `true` ).
+    assert( tests = `Sizes`            input = zabaputil_cl_util_dmn_value=>number( 8 ) exp = `false` ).
 
   ENDMETHOD.
 

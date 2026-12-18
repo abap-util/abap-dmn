@@ -188,4 +188,40 @@ What a green lint does not catch, found while building - check new code against 
 
 ## The TCK
 
-- (not run yet - task 3.2 writes the numbers here)
+```bash
+npm run tck                   # fetch the TCK (once), transpile, run every test case
+node .github/scripts/tck-run.mjs --filter 0004   # one folder; the report is node/tck-report.json
+```
+
+`.github/tck.json` pins the commit of [dmn-tck/tck](https://github.com/dmn-tck/tck) and the
+sha256 of the archive `git archive --format=tar <commit> TestCases`; `tck-fetch.mjs` checks
+it and unpacks into `node/tck` (ignored by git). `tck-run.mjs` runs the compliance levels 2
+and 3 through the transpiled classes and sorts every test case:
+
+- **passed** - every result node equals the expected value (`equals( )` of the value class;
+  numbers within 1E-8, as the runners of the TCK compare them).
+- **failed** - a result node differs, or the model does not load.
+- **not supported** - the engine reports `UNSUPPORTED` or `PARSE_ERROR` (the parser reads
+  S-FEEL; a text of full FEEL it cannot read is a construct it lacks), or the test case needs
+  an input or expected value of a type the engine has no value for yet (time, date and time,
+  duration), or a business knowledge model or decision service invoked on its own. **Such a
+  test case never counts as passed, even where the null the engine gives is the value
+  expected** - a test case of the TCK that expects an error (null) passes only where the
+  engine itself decided it.
+
+Measured at TCK commit `83608b156ec261462f55d9826ea11bc44f3d9c7d` (task 3.2):
+
+| Level | Passed | Failed | Not supported | Total |
+| --- | ---: | ---: | ---: | ---: |
+| compliance-level-2 | 113 | 0 | 3 | 116 |
+| compliance-level-3 | 207 | 5 | 3111 | 3323 |
+| all | 320 | 5 | 3114 | 3439 |
+
+- The 3 of level 2 not supported: `0009-invocation-arithmetic` (a business knowledge model).
+- The 5 failed of level 3: `0082-feel-coercion` (4) and `1157-implicit-conversions` (1) -
+  a value converted to the type of its item definition, task 4.5.
+- What the TCK found and was fixed on the way: `**` is left-associative and the unary minus
+  binds tighter (`-3 ** 2` is 9); `\u` and `\U` escapes with surrogate pairs; an input entry
+  whose expression gives a list matches an item of it; the functions of the standard library
+  whose names hold blanks are known to the parser, so `get value( )` reports `UNSUPPORTED`
+  instead of a parse error.

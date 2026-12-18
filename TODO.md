@@ -174,7 +174,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
 - [x] **3.1 `.github/scripts/tck-fetch.mjs`** downloads the TCK at the commit in
   `.github/tck.json` as an archive, checks its sha256 and unpacks it into a folder that git
   ignores.
-- [ ] **3.2 `.github/scripts/tck-run.mjs`** runs every test case of the compliance levels 2 and
+- [x] **3.2 `.github/scripts/tck-run.mjs`** runs every test case of the compliance levels 2 and
   3 through the transpiled classes: the model loaded, the inputs built as values, each result
   node evaluated and compared with the expected value. Each test case is `passed`, `failed`
   or `not supported` - not supported when the engine reports a message of code `UNSUPPORTED`.

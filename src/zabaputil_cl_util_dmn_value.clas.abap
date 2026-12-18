@@ -122,6 +122,17 @@ CLASS zabaputil_cl_util_dmn_value DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
+    "! The value of its canonical text, as to_string( ) writes it - the way
+    "! back. A name of a context may be in double quotes. A text that is
+    "! no such value gives null.
+    "! @parameter text   | the text, e.g. {Status: "Approved", Rate: [1, 2.5]}
+    "! @parameter result | the value
+    CLASS-METHODS from_string
+      IMPORTING
+        text          TYPE string
+      RETURNING
+        VALUE(result) TYPE REF TO zabaputil_cl_util_dmn_value.
+
     "! Whether the value is null
     "! @parameter result | abap_true for null
     METHODS is_null
@@ -169,7 +180,8 @@ CLASS zabaputil_cl_util_dmn_value DEFINITION
 
     "! The value as a canonical text: null, numbers as format_number( ),
     "! strings in double quotes, true / false, date("2024-01-31"), lists in
-    "! brackets, contexts in braces - {name: value, other: value}
+    "! brackets, contexts in braces - {name: value, other: value}; a name
+    "! that holds one of : , { } [ ] " is written in double quotes
     "! @parameter result | the text
     METHODS to_string
       RETURNING
@@ -184,6 +196,20 @@ CLASS zabaputil_cl_util_dmn_value DEFINITION
   PRIVATE SECTION.
 
     CLASS-DATA go_null TYPE REF TO zabaputil_cl_util_dmn_value.
+
+    "! the text from_string( ) reads, and the position it has come to
+    CLASS-DATA gv_text TYPE string.
+    CLASS-DATA gv_pos TYPE i.
+
+    CLASS-METHODS read
+      RETURNING
+        VALUE(result) TYPE REF TO zabaputil_cl_util_dmn_value.
+
+    CLASS-METHODS read_string
+      RETURNING
+        VALUE(result) TYPE string.
+
+    CLASS-METHODS skip.
 
     CLASS-METHODS quote
       IMPORTING
@@ -333,6 +359,163 @@ CLASS zabaputil_cl_util_dmn_value IMPLEMENTATION.
 
   ENDMETHOD.
 
+  METHOD from_string.
+
+    gv_text = text.
+    gv_pos = 0.
+    TRY.
+        result = read( ).
+        skip( ).
+        IF gv_pos < strlen( gv_text ).
+          result = null( ).
+        ENDIF.
+      CATCH zabaputil_cx_util_dmn_error cx_sy_conversion_error cx_sy_range_out_of_bounds.
+        result = null( ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD skip.
+
+    WHILE gv_pos < strlen( gv_text ) AND gv_text+gv_pos(1) CA | \t\n\r|.
+      gv_pos = gv_pos + 1.
+    ENDWHILE.
+
+  ENDMETHOD.
+
+  METHOD read_string.
+
+    " gv_pos stands on the opening quote
+    gv_pos = gv_pos + 1.
+    WHILE gv_pos < strlen( gv_text ).
+      DATA(lv_char) = gv_text+gv_pos(1).
+      gv_pos = gv_pos + 1.
+      IF lv_char = `"`.
+        RETURN.
+      ELSEIF lv_char = `\` AND gv_pos < strlen( gv_text ).
+        lv_char = gv_text+gv_pos(1).
+        gv_pos = gv_pos + 1.
+      ENDIF.
+      result = result && lv_char.
+    ENDWHILE.
+    RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error.
+
+  ENDMETHOD.
+
+  METHOD read.
+
+    DATA lt_item  TYPE ty_t_value.
+    DATA lt_entry TYPE ty_t_entry.
+
+    skip( ).
+    IF gv_pos >= strlen( gv_text ).
+      RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error.
+    ENDIF.
+    DATA(lv_rest) = substring( val = gv_text
+                               off = gv_pos ).
+    DATA(lv_char) = gv_text+gv_pos(1).
+
+    IF lv_char = `"`.
+      result = string( read_string( ) ).
+
+    ELSEIF lv_char = `[`.
+      gv_pos = gv_pos + 1.
+      skip( ).
+      IF gv_pos < strlen( gv_text ) AND gv_text+gv_pos(1) = `]`.
+        gv_pos = gv_pos + 1.
+      ELSE.
+        DO.
+          INSERT read( ) INTO TABLE lt_item.
+          skip( ).
+          IF gv_pos >= strlen( gv_text ).
+            RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error.
+          ENDIF.
+          lv_char = gv_text+gv_pos(1).
+          gv_pos = gv_pos + 1.
+          IF lv_char = `]`.
+            EXIT.
+          ELSEIF lv_char <> `,`.
+            RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error.
+          ENDIF.
+        ENDDO.
+      ENDIF.
+      result = list( lt_item ).
+
+    ELSEIF lv_char = `{`.
+      gv_pos = gv_pos + 1.
+      skip( ).
+      IF gv_pos < strlen( gv_text ) AND gv_text+gv_pos(1) = `}`.
+        gv_pos = gv_pos + 1.
+      ELSE.
+        DO.
+          skip( ).
+          DATA(lv_name) = ``.
+          IF gv_pos < strlen( gv_text ) AND gv_text+gv_pos(1) = `"`.
+            lv_name = read_string( ).
+            skip( ).
+            IF gv_pos >= strlen( gv_text ) OR gv_text+gv_pos(1) <> `:`.
+              RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error.
+            ENDIF.
+          ELSE.
+            WHILE gv_pos < strlen( gv_text ) AND gv_text+gv_pos(1) <> `:`.
+              lv_name = lv_name && gv_text+gv_pos(1).
+              gv_pos = gv_pos + 1.
+            ENDWHILE.
+            IF gv_pos >= strlen( gv_text ).
+              RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error.
+            ENDIF.
+            lv_name = condense( lv_name ).
+          ENDIF.
+          gv_pos = gv_pos + 1.
+          INSERT VALUE #( name  = lv_name
+                          value = read( ) ) INTO TABLE lt_entry.
+          skip( ).
+          IF gv_pos >= strlen( gv_text ).
+            RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error.
+          ENDIF.
+          lv_char = gv_text+gv_pos(1).
+          gv_pos = gv_pos + 1.
+          IF lv_char = `}`.
+            EXIT.
+          ELSEIF lv_char <> `,`.
+            RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error.
+          ENDIF.
+        ENDDO.
+      ENDIF.
+      result = context( lt_entry ).
+
+    ELSEIF strlen( lv_rest ) >= 4 AND lv_rest(4) = `null`.
+      gv_pos = gv_pos + 4.
+      result = null( ).
+    ELSEIF strlen( lv_rest ) >= 4 AND lv_rest(4) = `true`.
+      gv_pos = gv_pos + 4.
+      result = boolean( abap_true ).
+    ELSEIF strlen( lv_rest ) >= 5 AND lv_rest(5) = `false`.
+      gv_pos = gv_pos + 5.
+      result = boolean( abap_false ).
+    ELSEIF strlen( lv_rest ) >= 18 AND lv_rest(6) = `date("` AND lv_rest+16(2) = `")`.
+      DATA lv_date TYPE d.
+      lv_date = lv_rest+6(4) && lv_rest+11(2) && lv_rest+14(2).
+      IF lv_date CN `0123456789`.
+        RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error.
+      ENDIF.
+      gv_pos = gv_pos + 18.
+      result = date( lv_date ).
+    ELSE.
+      " a number: up to the next character that cannot be part of one
+      DATA(lv_number) = ``.
+      WHILE gv_pos < strlen( gv_text ) AND gv_text+gv_pos(1) CA `0123456789.-+eE`.
+        lv_number = lv_number && gv_text+gv_pos(1).
+        gv_pos = gv_pos + 1.
+      ENDWHILE.
+      IF lv_number IS INITIAL OR lv_number CN `0123456789.-+eE`.
+        RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error.
+      ENDIF.
+      result = number( CONV decfloat34( lv_number ) ).
+    ENDIF.
+
+  ENDMETHOD.
+
   METHOD is_null.
 
     result = xsdbool( kind = cs_kind-null ).
@@ -459,7 +642,10 @@ CLASS zabaputil_cl_util_dmn_value IMPLEMENTATION.
                                       sep   = `, ` ) }]|.
       WHEN cs_kind-context.
         LOOP AT t_entry INTO DATA(ls_entry).
-          INSERT |{ ls_entry-name }: { ls_entry-value->to_string( ) }| INTO TABLE lt_part.
+          DATA(lv_name) = COND string( WHEN ls_entry-name CA `:,{}[]"` OR ls_entry-name IS INITIAL
+                                       THEN quote( ls_entry-name )
+                                       ELSE ls_entry-name ).
+          INSERT |{ lv_name }: { ls_entry-value->to_string( ) }| INTO TABLE lt_part.
         ENDLOOP.
         result = |\{{ concat_lines_of( table = lt_part
                                        sep   = `, ` ) }\}|.
