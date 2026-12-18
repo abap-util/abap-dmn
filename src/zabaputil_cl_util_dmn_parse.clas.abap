@@ -10,8 +10,17 @@ CLASS zabaputil_cl_util_dmn_parse DEFINITION
 
   PUBLIC SECTION.
 
+    "! The namespaces of the DMN versions, the root element is in one of them
+    CONSTANTS:
+      BEGIN OF cs_namespace,
+        v13 TYPE string VALUE `https://www.omg.org/spec/DMN/20191111/MODEL/`,
+        v14 TYPE string VALUE `https://www.omg.org/spec/DMN/20211108/MODEL/`,
+        v15 TYPE string VALUE `https://www.omg.org/spec/DMN/20230324/MODEL/`,
+      END OF cs_namespace.
+
     "! The model of a DMN file. Raises zabaputil_cx_util_dmn_error when the
-    "! XML is not well-formed or when its root is not definitions.
+    "! XML is not well-formed, when its root is not definitions, or when it
+    "! declares none of the namespaces of DMN 1.3, 1.4 and 1.5.
     "! @parameter xml    | the DMN file as text
     "! @parameter result | the model
     CLASS-METHODS parse
@@ -19,6 +28,17 @@ CLASS zabaputil_cl_util_dmn_parse DEFINITION
         xml           TYPE string
       RETURNING
         VALUE(result) TYPE zabaputil_cl_util_dmn_model=>ty_s_definitions.
+
+    "! The version of DMN a file declares: a value of
+    "! zabaputil_cl_util_dmn_model=>cs_version, empty for none. The namespace
+    "! of the newest version declared in the text decides.
+    "! @parameter xml    | the DMN file as text
+    "! @parameter result | the version, e.g. 1.5
+    CLASS-METHODS version
+      IMPORTING
+        xml           TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
 
   PRIVATE SECTION.
 
@@ -128,7 +148,30 @@ CLASS zabaputil_cl_util_dmn_parse IMPLEMENTATION.
           val = `DMN_NO_MODEL - the root element of the file is not definitions`.
     ENDIF.
 
+    DATA(lv_version) = version( xml ).
+    IF lv_version IS INITIAL.
+      RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error
+        EXPORTING
+          val = `DMN_VERSION - the file declares none of the namespaces of DMN 1.3, 1.4 and 1.5`.
+    ENDIF.
+
     result = lo_parse->definitions( lv_root ).
+    result-version = lv_version.
+
+  ENDMETHOD.
+
+  METHOD version.
+
+    IF contains( val = xml
+                 sub = cs_namespace-v15 ).
+      result = zabaputil_cl_util_dmn_model=>cs_version-v15.
+    ELSEIF contains( val = xml
+                     sub = cs_namespace-v14 ).
+      result = zabaputil_cl_util_dmn_model=>cs_version-v14.
+    ELSEIF contains( val = xml
+                     sub = cs_namespace-v13 ).
+      result = zabaputil_cl_util_dmn_model=>cs_version-v13.
+    ENDIF.
 
   ENDMETHOD.
 

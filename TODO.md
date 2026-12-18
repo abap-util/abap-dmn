@@ -113,7 +113,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
   and decision tables. XML is read only through the context class. Elements the model has no
   place for (the diagram, extension elements, text annotations) are read past.
   *Done when:* tests read models of this repository's own with each element listed.
-- [ ] **1.3 The versions.** The namespaces of DMN 1.3, 1.4 and 1.5 are recognised, the version
+- [x] **1.3 The versions.** The namespaces of DMN 1.3, 1.4 and 1.5 are recognised, the version
   written into the model; a document whose root is not `definitions` of one of them raises
   `zabaputil_cx_util_dmn_error`. A model with a decision of an unknown expression kind loads;
   the kind is kept for the message at evaluation.

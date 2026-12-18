@@ -21,6 +21,9 @@ CLASS ltcl_parse DEFINITION FINAL
     METHODS item_definitions FOR TESTING.
     METHODS skipped FOR TESTING.
     METHODS no_dmn FOR TESTING.
+    METHODS versions FOR TESTING.
+    METHODS no_version FOR TESTING.
+    METHODS unknown_kind FOR TESTING.
 
 ENDCLASS.
 
@@ -241,6 +244,50 @@ CLASS ltcl_parse IMPLEMENTATION.
       CATCH zabaputil_cx_util_dmn_error.
         RETURN.
     ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD versions.
+
+    cl_abap_unit_assert=>assert_equals(
+      exp = `1.3`
+      act = zabaputil_cl_util_dmn_parse=>parse( model( zabaputil_cl_util_dmn_parse=>cs_namespace-v13 ) )-version ).
+    cl_abap_unit_assert=>assert_equals(
+      exp = `1.4`
+      act = zabaputil_cl_util_dmn_parse=>parse( model( zabaputil_cl_util_dmn_parse=>cs_namespace-v14 ) )-version ).
+    cl_abap_unit_assert=>assert_equals(
+      exp = `1.5`
+      act = zabaputil_cl_util_dmn_parse=>parse( model( zabaputil_cl_util_dmn_parse=>cs_namespace-v15 ) )-version ).
+
+  ENDMETHOD.
+
+  METHOD no_version.
+
+    " DMN 1.2 is not read
+    TRY.
+        zabaputil_cl_util_dmn_parse=>parse( model( `http://www.omg.org/spec/DMN/20180521/MODEL/` ) ).
+        cl_abap_unit_assert=>fail( `a model of DMN 1.2 raises` ).
+      CATCH zabaputil_cx_util_dmn_error INTO DATA(lx_error).
+        cl_abap_unit_assert=>assert_char_cp( act = lx_error->get_text( )
+                                             exp = `DMN_VERSION*` ).
+    ENDTRY.
+
+  ENDMETHOD.
+
+  METHOD unknown_kind.
+
+    DATA(ls_model) = zabaputil_cl_util_dmn_parse=>parse(
+      |<definitions xmlns="{ zabaputil_cl_util_dmn_parse=>cs_namespace-v14 }" name="Boxed">| &&
+      |<decision id="d1" name="Total"><variable name="Total"/>| &&
+      |<context><contextEntry><variable name="a"/><literalExpression><text>1</text></literalExpression>| &&
+      |</contextEntry></context></decision>| &&
+      |<decision id="d2" name="Empty"/></definitions>| ).
+
+    cl_abap_unit_assert=>assert_equals( exp = `context`
+                                        act = ls_model-t_decision[ 1 ]-kind ).
+    cl_abap_unit_assert=>assert_initial( ls_model-t_decision[ 1 ]-text ).
+    cl_abap_unit_assert=>assert_equals( exp = zabaputil_cl_util_dmn_model=>cs_kind-none
+                                        act = ls_model-t_decision[ 2 ]-kind ).
 
   ENDMETHOD.
 
