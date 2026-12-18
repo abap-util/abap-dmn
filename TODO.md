@@ -73,7 +73,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
   `unit`, `test`, `downport`), `abaplint.jsonc`, `.github/abaplint/` (ABAP Cloud, 7.02,
   rename), `node/setup/`, `.abapgit.xml`, `.gitignore`.
   *Done when:* `npm ci && npm test` is green with one placeholder class under `src/`.
-- [ ] **0.2 Workflows.** As abap-einvoice has them: the lints for Standard ABAP and ABAP Cloud,
+- [x] **0.2 Workflows.** As abap-einvoice has them: the lints for Standard ABAP and ABAP Cloud,
   the rename check, the transpiled unit tests as `main` ships and after the downport, the push
   of the downport to the branch `702`, the lint of `702`. Every action pinned to a commit sha
   with the tag as a comment.
