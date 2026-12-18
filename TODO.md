@@ -92,7 +92,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
 
 ## 1 - The model
 
-- [ ] **1.1 The types of the model** in `zabaputil_cl_util_dmn_model`: `ty_s_definitions` with
+- [x] **1.1 The types of the model** in `zabaputil_cl_util_dmn_model`: `ty_s_definitions` with
   name, namespace, the DMN version, and tables of
   - input data (id, name, type reference),
   - decisions (id, name, the variable's type reference, the required decisions and inputs by
