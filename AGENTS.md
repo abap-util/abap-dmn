@@ -1,0 +1,146 @@
+# AGENTS.md
+
+Single source of truth for whoever changes this repository: a decision engine after the OMG
+standard DMN (Decision Model and Notation) in plain ABAP - a DMN file read, its decision tables
+and FEEL expressions evaluated with data from ABAP, without an add-on, a cloud service or a
+rule server. [README.md](README.md) says what the result is, [TODO.md](TODO.md) lists the tasks
+it is built by, in their order. Everything is in English: code, comments, commit messages,
+documentation.
+
+## The classes
+
+| Object | Name | Contents |
+| --- | --- | --- |
+| Facade | `zabaputil_cl_util_dmn` | `load( )`, `evaluate( )`, `evaluate_pairs( )`, `evaluate_values( )`, the types of the result |
+| Model | `zabaputil_cl_util_dmn_model` | The types of the model |
+| Parser | `zabaputil_cl_util_dmn_parse` | The DMN XML into the model |
+| Value | `zabaputil_cl_util_dmn_value` | A FEEL value |
+| FEEL | `zabaputil_cl_util_dmn_feel` | Parser and evaluator of FEEL expressions and unary tests |
+| Decision table | `zabaputil_cl_util_dmn_table` | The rules and the hit policies |
+| Graph | `zabaputil_cl_util_dmn_graph` | The decision requirements graph |
+| Data | `zabaputil_cl_util_dmn_data` | ABAP data to FEEL values and back |
+| Functions | `zabaputil_cl_util_dmn_func` | The standard library of FEEL (phase 4) |
+| Date and time | `zabaputil_cl_util_dmn_time` | Date, time, durations (phase 4) |
+| Types | `zabaputil_cl_util_dmn_type` | Item definitions (phase 4) |
+| Boxed | `zabaputil_cl_util_dmn_boxed` | Boxed expressions (phase 5) |
+| Knowledge | `zabaputil_cl_util_dmn_bkm` | Business knowledge models, decision services (phase 6) |
+| Validator | `zabaputil_cl_util_dmn_check` | What a model uses that the engine does not support (phase 7) |
+| Demo | `zabaputil_cl_util_dmn_demo` | A sample model (phase 8) |
+| Context | `zabaputil_cl_util_dmn_context` | Copy of the context class of abap-util/technical-api |
+| Exception | `zabaputil_cx_util_dmn_error` | Copy of the exception of abap-util/technical-api |
+| System | `zabaputil_cl_util_dmn_sys` | Only if needed - see "Needed in technical-api" |
+
+The names are fixed by TODO.md; do not invent others. A class name has at most 30
+characters. The prefix can be swapped as a whole (`npm run rename` checks that every class
+still lints after the swap `zabaputil_<type>_util_` -> `znamespace_<type>_`).
+
+## What it needs: the context class
+
+The classes reach the system only through a context class and raise one exception - both
+are technical-api's, and this repository carries copies:
+
+| Here | Master in technical-api |
+| --- | --- |
+| `zabaputil_cl_util_dmn_context` - trimmed to what the classes here name | `zabaputil_cl_util_util_context` |
+| `zabaputil_cx_util_dmn_error` | `zabaputil_cx_util_util_error` |
+
+- **The copies are never edited here.** A fix or a method the classes need is made in
+  technical-api (with its test there) and taken over with
+  `node .github/scripts/vendor-context.mjs <technical-api checkout>`: it keeps the members
+  the classes here and their tests name (`zabaputil_cl_util_dmn_context=>name`), the
+  `class_constructor` and everything those name in turn, under the names of this
+  repository. Then move `commit` in `.github/abap-util.json` to the technical-api commit
+  they were taken from.
+- Before writing a system call, look it up in technical-api's `API.md` (XML, UTF-8, RTTI,
+  numbers are there). Run the script again whenever a class here names a new member of the
+  context class - the copy holds only what is named.
+- The workflow `sync` checks the copies against that commit with technical-api's
+  `sync-check` (a change made only here fails) and reports what its `main` has more.
+- Nothing else is a dependency: abapGit installs this repository alone.
+
+### Needed in technical-api
+
+What the classes here need and the context class lacks. Until it is added there (with its
+test) and taken over, it lives in ONE class of this repository, `zabaputil_cl_util_dmn_sys`,
+one small method per missing call - no system call anywhere else. Each entry names the
+signature it should get in technical-api.
+
+- (none yet)
+
+## The work of others
+
+`LICENSES-THIRD-PARTY.txt` lists what of the work of others is **in** this repository, with
+its notice and its licence. **Whoever takes something over adds it there in the same
+change.**
+
+- **The DMN TCK** ([dmn-tck/tck](https://github.com/dmn-tck/tck), Apache 2.0) is downloaded
+  in a workflow at the commit in `.github/tck.json`, its archive checked by sha256, and run.
+  **Its files are never committed.** A model a unit test needs is written here, for the test.
+- **The DMN standard** (OMG): the behaviour is written from it; its text is not copied into
+  code or documentation.
+- **No claim of compliance**: the README gives the number of TCK test cases passed, with the
+  TCK commit. Never write that the library is compliant with a level of DMN it does not pass
+  fully.
+
+## Build & Validation
+
+```bash
+npm ci
+npm run lint                  # Standard ABAP (v750)
+npm run lint:cloud            # ABAP Cloud
+npm run rename                # the prefix swap: zabaputil_<type>_util_ -> znamespace_<type>_, 0 issues
+npm run auto_transpile        # ABAP -> JS
+npm run unit                  # the unit tests in Node.js
+npm test                      # all of the above
+npm run downport              # rewrites src/ to 7.02 syntax - never commit the result
+```
+
+`npm run downport` rewrites `src/` in place: run it on a copy, or restore `src/` with git
+afterwards.
+
+CI on every pull request and push to `main`: the lints for Standard ABAP and ABAP Cloud
+(`ABAP_STANDARD`, `ABAP_CLOUD`), the rename check (`test_rename`), the transpiled unit tests
+twice (`test_unit`: as `main` ships and after the downport, linted at v702) and `sync`.
+`auto_downport` pushes the downport to the branch `702` on every push to `main`, `ABAP_702`
+lints it. Every action is pinned to a commit sha with the tag as a comment.
+
+What runs without an SAP system proves that the code parses, lints and runs under the
+transpiler - not that a system activates it. Say which checks ran.
+
+## Rules
+
+1. **Releases**: `main` is Standard ABAP from 7.50 on and ABAP Cloud; the branch `702` is
+   generated - never commit to it, never commit downported source to `main`.
+2. **Never `RETURNING` together with `EXPORTING` or `CHANGING`** in one method
+   (`mix_returning`): it does not compile before 7.40.
+3. **No SAP API in the classes** - everything system-specific (XML, the type of a data
+   object) goes through `zabaputil_cl_util_dmn_context`; a method it lacks is added in
+   technical-api first (see "Needed in technical-api").
+4. **No dependency** - abapGit installs this repository alone. What is taken over is a
+   renamed copy, listed in `LICENSES-THIRD-PARTY.txt` in the same change.
+5. **The TCK is not committed** - see "The work of others".
+6. **Behaviour comes from the specification, not from memory**: the FEEL grammar, the hit
+   policies, the namespaces. Where the TCK and memory disagree, the TCK decides.
+7. **Errors are results**: an expression that cannot be evaluated gives null and a message;
+   only `load( )` of a file that is no DMN model raises. Nothing dumps on a model.
+8. String literals use backticks; `xsdbool( )`; `NEW #( )`.
+9. Every public method has ABAP Doc and a unit test.
+10. **One task, one commit**, in the order of TODO.md, the task ticked in the same commit.
+    Where a task leaves a choice open, take the simplest that meets its "Done when" and
+    write the decision under "Decisions".
+11. Do not widen the scope: what README lists under "Not in scope" stays out.
+12. No file, comment or commit names who wrote it or how; sample data is made up
+    (`ACME GmbH`, `Example AG`).
+
+## Decisions
+
+Choices TODO.md left open, and what was taken.
+
+- **Placeholder of task 0.1**: the facade itself, with a constant `product` (a constant
+  called `name` does not transpile - it clashes with the `name` of a JavaScript class).
+- **One pull request for phases 0 to 3**, one commit per task in it - the owner reviews and
+  merges the whole.
+
+## The TCK
+
+- (not run yet - task 3.2 writes the numbers here)
