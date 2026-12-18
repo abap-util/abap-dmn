@@ -157,8 +157,28 @@ Choices TODO.md left open, and what was taken.
   column, the first column first; a value they do not list comes last, equal ranks keep the
   order of the rules. Input values and output values are not checked against the inputs and
   outputs yet - that comes with the item definitions (task 4.5).
+- **The graph** (task 2.6): a decision sees the input data and decisions it requires, by
+  their names, and nothing else. An input data not handed in is null, without a message. A
+  decision with a knowledge requirement gives null and `UNSUPPORTED` until business
+  knowledge models are built (task 6.1); one without an expression gives null and
+  `NO_EXPRESSION`.
 - **One pull request for phases 0 to 3**, one commit per task in it - the owner reviews and
   merges the whole.
+
+## Pitfalls
+
+What a green lint does not catch, found while building - check new code against it.
+
+- **The downport** does not rewrite `xsdbool( )` as the argument of a method call, over a
+  generic (`TYPE any`) data object, or over components of an importing structure; nor
+  `CONV #( )` where the target type is a method parameter. Assign to a typed variable first,
+  write `CONV decfloat34( )`, use `IF`.
+- **The downport** cannot move a table expression out of an `ELSEIF` condition.
+- **The transpiler** does not write into a table expression (`itab[ id = x ]-field = y`) -
+  `ASSIGN itab[ ... ] TO FIELD-SYMBOL(<row>)` first. `DELETE ADJACENT DUPLICATES ...
+  COMPARING table_line` fails at run time; the form without `COMPARING` does not.
+- **abaplint** cannot type a component of a method call's result in a chain
+  (`parse( x )-t_decision[ 2 ]`): assign the result to a variable first.
 
 ## The TCK
 

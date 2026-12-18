@@ -155,7 +155,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
   An input entry that cannot be evaluated makes its rule not match and gives a message.
   *Done when:* a test per hit policy, with one and with several outputs, and a test for the
   defaults.
-- [ ] **2.6 The graph.** `zabaputil_cl_util_dmn_graph` evaluates a decision after the decisions
+- [x] **2.6 The graph.** `zabaputil_cl_util_dmn_graph` evaluates a decision after the decisions
   it requires, each once, with the input data and the required decisions in scope by name. A
   cycle or a missing requirement gives null and a message. Literal expressions in S-FEEL are
   evaluated by 2.2; a decision of a kind the engine does not know gives null and a message of
