@@ -1,0 +1,8 @@
+{
+  "repository": "https://github.com/dmn-tck/tck",
+  "commit": "83608b156ec261462f55d9826ea11bc44f3d9c7d",
+  "archive": "git archive --format=tar <commit> TestCases",
+  "sha256": "b743fb47c348fadbf4a3e429cc36af85cdcd0de343e3b84d809910da20008cac",
+  "levels": ["compliance-level-2", "compliance-level-3"],
+  "passed": 0
+}

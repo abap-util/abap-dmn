@@ -171,7 +171,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
 
 ## 3 - The TCK in a workflow
 
-- [ ] **3.1 `.github/scripts/tck-fetch.mjs`** downloads the TCK at the commit in
+- [x] **3.1 `.github/scripts/tck-fetch.mjs`** downloads the TCK at the commit in
   `.github/tck.json` as an archive, checks its sha256 and unpacks it into a folder that git
   ignores.
 - [ ] **3.2 `.github/scripts/tck-run.mjs`** runs every test case of the compliance levels 2 and
