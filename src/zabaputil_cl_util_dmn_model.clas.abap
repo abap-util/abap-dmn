@@ -167,6 +167,19 @@ CLASS zabaputil_cl_util_dmn_model DEFINITION
       END OF ty_s_item_definition.
     TYPES ty_t_item_definition TYPE STANDARD TABLE OF ty_s_item_definition WITH EMPTY KEY.
 
+    "! A message of the evaluation: what could not be evaluated, and why
+    TYPES:
+      BEGIN OF ty_s_message,
+        "! E for an error, W for a warning
+        severity TYPE string,
+        "! the code, e.g. UNSUPPORTED or PARSE_ERROR
+        code     TYPE string,
+        "! the element it is about: the name of a decision, the id of a rule
+        element  TYPE string,
+        text     TYPE string,
+      END OF ty_s_message.
+    TYPES ty_t_message TYPE STANDARD TABLE OF ty_s_message WITH EMPTY KEY.
+
     "! The definitions: the whole model
     TYPES:
       BEGIN OF ty_s_definitions,

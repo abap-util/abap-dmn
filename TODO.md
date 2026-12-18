@@ -128,7 +128,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
   canonical text (numbers without trailing zeros, strings quoted, lists in brackets, contexts
   in braces). Numbers are `decfloat34`.
   *Done when:* tests cover every kind, equality across kinds, and the text.
-- [ ] **2.2 S-FEEL expressions.** `zabaputil_cl_util_dmn_feel=>evaluate( expression scope )`
+- [x] **2.2 S-FEEL expressions.** `zabaputil_cl_util_dmn_feel=>evaluate( expression scope )`
   parses and evaluates simple expressions: literals (number, string, `true`, `false`, `null`,
   `date("...")`), names - with blanks, resolved against the names in scope - and paths
   (`Applicant.age`), arithmetic (`+ - * / **`, unary minus), comparisons, `and`, `or`,
