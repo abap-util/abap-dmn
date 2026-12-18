@@ -3,8 +3,11 @@
 Evaluate DMN decision tables and FEEL expressions purely in ABAP – business rules without
 BRFplus.
 
-> **Status: plan.** Nothing is built yet. This file says what the project is going to be;
-> [TODO.md](TODO.md) is the list of tasks it is built by, in their order.
+> **Status: S-FEEL and decision tables.** The phases 0 to 3 of [TODO.md](TODO.md) are built:
+> a DMN file is read, its decision tables, literal expressions in S-FEEL and the decision
+> requirements graph are evaluated, and the DMN TCK runs on every pull request. Full FEEL,
+> boxed expressions and business knowledge models follow. This file still says what the
+> project is going to be; [TODO.md](TODO.md) is the list of tasks it is built by.
 
 ## What it is for
 
@@ -110,6 +113,23 @@ from it.
 A green run proves that the code parses, lints and evaluates the TCK under the transpiler - not
 that a system activates it.
 
+### The TCK today
+
+Measured at TCK commit
+[`83608b15`](https://github.com/dmn-tck/tck/tree/83608b156ec261462f55d9826ea11bc44f3d9c7d)
+(2026-12-17), under the transpiler:
+
+| Compliance level | Passed | Failed | Not supported | Test cases |
+| --- | ---: | ---: | ---: | ---: |
+| 2 | 113 | 0 | 3 | 116 |
+| 3 | 207 | 5 | 3111 | 3323 |
+| all | **320** | 5 | 3114 | 3439 |
+
+Level 2 is not passed fully: its 3 test cases with a business knowledge model are not
+supported yet. Level 3 needs full FEEL - most of it is not supported yet. A test case the
+engine reports it cannot do counts as not supported, never as passed. The library is not
+compliant with any level of DMN.
+
 ## The work of others
 
 | What | Licence | How it is used |
@@ -130,23 +150,25 @@ that a system activates it.
 
 ## Phases
 
-1. **The repository**: build setup, workflows, the context class.
-2. **The model**: a DMN file of version 1.3 to 1.5 read into ABAP data.
-3. **S-FEEL and decision tables**: the cells of decision tables, every hit policy, literal
+The numbers are those of [TODO.md](TODO.md).
+
+0. **The repository**: build setup, workflows, the context class. *Built.*
+1. **The model**: a DMN file of version 1.3 to 1.5 read into ABAP data. *Built.*
+2. **S-FEEL and decision tables**: the cells of decision tables, every hit policy, literal
    expressions in S-FEEL, the decision requirements graph, input from a structure and from
-   name/value pairs.
-4. **The TCK in a workflow**: the report per test case, the number in this file.
-5. **Full FEEL**: the whole grammar, date, time and duration, the standard library, functions
+   name/value pairs. *Built.*
+3. **The TCK in a workflow**: the report per test case, the number in this file. *Built.*
+4. **Full FEEL**: the whole grammar, date, time and duration, the standard library, functions
    and item definitions with type checks.
-6. **Boxed expressions**: context, invocation, list, relation, function definition, and the
+5. **Boxed expressions**: context, invocation, list, relation, function definition, and the
    conditional, iterator and filter of DMN 1.4 and 1.5.
-7. **Business knowledge models and decision services.**
-8. **A validator**: what a model uses that the engine does not support, before it is
+6. **Business knowledge models and decision services.**
+7. **A validator**: what a model uses that the engine does not support, before it is
    evaluated.
-9. **Documentation and a demo.**
-10. **An editor** for decision tables in abap2UI5 - in
-    [abap2UI5-addons/app-dmn-editor](https://github.com/abap2UI5-addons/app-dmn-editor), not
-    here.
+8. **Documentation and a demo.**
+9. **An editor** for decision tables in abap2UI5 - in
+   [abap2UI5-addons/app-dmn-editor](https://github.com/abap2UI5-addons/app-dmn-editor), not
+   here.
 
 ## Open questions
 

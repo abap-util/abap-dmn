@@ -185,7 +185,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
   cases falls below the one in `.github/tck.json`; a pull request that raises it raises the
   number there.
   *Done when:* the workflow is green, and red for a number set too high.
-- [ ] **3.4 README**: the number, per compliance level, with the TCK commit it was measured at.
+- [x] **3.4 README**: the number, per compliance level, with the TCK commit it was measured at.
 
 ## 4 - Full FEEL
 
