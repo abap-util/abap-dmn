@@ -1,7 +1,8 @@
 "! <p class="shorttext synchronized">dmn - FEEL expressions and unary tests</p>
 "! FEEL, the expression language of DMN, parsed and evaluated. This is
 "! S-FEEL - what the cells of a decision table use: literals, names with
-"! blanks, paths, arithmetic, comparisons, and / or, not( ) and date( ). Every other construct of FEEL
+"! blanks, paths, arithmetic, comparisons, and / or, not( ), date( ) and
+"! the unary tests of an input entry. Every other construct of FEEL
 "! yields null and a message of code UNSUPPORTED.
 "!
 "! An instance collects the messages of every evaluation it runs - an
@@ -41,6 +42,24 @@ CLASS zabaputil_cl_util_dmn_feel DEFINITION
       RETURNING
         VALUE(result) TYPE REF TO zabaputil_cl_util_dmn_value.
 
+    "! Unary tests - an input entry of a decision table - applied to a
+    "! value: -, a list of tests separated by commas, not( tests ), a
+    "! comparison (&lt; 5), an interval ([1..5]), an expression the input
+    "! is compared with. In the tests the name ? stands for the input.
+    "! @parameter tests   | the text of the unary tests
+    "! @parameter input   | the value they are applied to
+    "! @parameter scope   | a context: the names the tests see
+    "! @parameter element | the element the tests belong to, for the messages
+    "! @parameter result  | true, false, or null when they cannot be evaluated
+    METHODS test
+      IMPORTING
+        tests         TYPE string
+        input         TYPE REF TO zabaputil_cl_util_dmn_value
+        scope         TYPE REF TO zabaputil_cl_util_dmn_value OPTIONAL
+        element       TYPE string OPTIONAL
+      RETURNING
+        VALUE(result) TYPE REF TO zabaputil_cl_util_dmn_value.
+
     "! Adds a message, as the evaluation does - for the classes that use
     "! this one and evaluate around it
     "! @parameter code    | a value of cs_code, or a code of the caller
@@ -59,7 +78,8 @@ CLASS zabaputil_cl_util_dmn_feel DEFINITION
     "! A node of the syntax tree
     TYPES:
       BEGIN OF ty_s_node,
-        "! literal, name, path, negate, binary, and, or, call
+        "! literal, name, path, negate, binary, and, or, call, test_compare,
+        "! test_interval, test_equal, test_any, test_not, tests
         kind    TYPE string,
         "! the operator, the name, the function, the text of a string
         text    TYPE string,
@@ -83,6 +103,10 @@ CLASS zabaputil_cl_util_dmn_feel DEFINITION
     DATA mv_pos     TYPE i.
     DATA mt_name    TYPE string_table.
     DATA mv_element TYPE string.
+    "! abap_true while the endpoint of an interval is read: a [ behind it
+    "! closes the interval, it is no filter
+    DATA mv_endpoint TYPE abap_bool.
+
     METHODS prepare
       IMPORTING
         text  TYPE string
@@ -166,6 +190,14 @@ CLASS zabaputil_cl_util_dmn_feel DEFINITION
       RETURNING
         VALUE(result) TYPE i.
 
+    METHODS parse_tests
+      RETURNING
+        VALUE(result) TYPE i.
+
+    METHODS parse_positive_test
+      RETURNING
+        VALUE(result) TYPE i.
+
     METHODS unsupported
       IMPORTING
         what TYPE string.
@@ -189,6 +221,14 @@ CLASS zabaputil_cl_util_dmn_feel DEFINITION
       IMPORTING
         name          TYPE string
         t_argument    TYPE zabaputil_cl_util_dmn_value=>ty_t_value
+      RETURNING
+        VALUE(result) TYPE REF TO zabaputil_cl_util_dmn_value.
+
+    METHODS eval_test
+      IMPORTING
+        node          TYPE i
+        input         TYPE REF TO zabaputil_cl_util_dmn_value
+        scope         TYPE REF TO zabaputil_cl_util_dmn_value
       RETURNING
         VALUE(result) TYPE REF TO zabaputil_cl_util_dmn_value.
 
@@ -268,6 +308,51 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
 
   ENDMETHOD.
 
+  METHOD test.
+
+    DATA(lo_scope) = COND #( WHEN scope IS BOUND THEN scope
+                             ELSE zabaputil_cl_util_dmn_value=>context( ) ).
+    DATA(lo_input) = COND #( WHEN input IS BOUND THEN input
+                             ELSE zabaputil_cl_util_dmn_value=>null( ) ).
+    mv_element = element.
+
+    " - matches anything, an empty entry as well
+    DATA(lv_tests) = condense( tests ).
+    IF lv_tests IS INITIAL OR lv_tests = `-`.
+      result = zabaputil_cl_util_dmn_value=>boolean( abap_true ).
+      RETURN.
+    ENDIF.
+
+    " the input under the name ?
+    DATA(lt_entry) = lo_scope->t_entry.
+    INSERT VALUE #( name  = `?`
+                    value = lo_input ) INTO TABLE lt_entry.
+    lo_scope = zabaputil_cl_util_dmn_value=>context( lt_entry ).
+
+    TRY.
+        prepare( text  = tests
+                 scope = lo_scope ).
+        DATA(lv_root) = parse_tests( ).
+        IF peek( )-kind <> `end`.
+          RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error
+            EXPORTING
+              val = |{ cs_code-parse_error } - unexpected { peek( )-text } at { mv_pos + 1 }|.
+        ENDIF.
+        result = eval_test( node  = lv_root
+                            input = lo_input
+                            scope = lo_scope ).
+      CATCH zabaputil_cx_util_dmn_error INTO DATA(lx_error).
+        DATA(lv_text) = lx_error->get_text( ).
+        add_message( code    = substring_before( val = lv_text
+                                                 sub = ` - ` )
+                     element = element
+                     text    = |{ substring_after( val = lv_text
+                                                   sub = ` - ` ) }: { tests }| ).
+        result = zabaputil_cl_util_dmn_value=>null( ).
+    ENDTRY.
+
+  ENDMETHOD.
+
   METHOD add_message.
 
     INSERT VALUE #( severity = `E`
@@ -281,6 +366,7 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
 
     CLEAR mt_node.
     CLEAR mt_name.
+    mv_endpoint = abap_false.
     mv_text = text.
     mv_pos  = 0.
     collect_names( value = scope
@@ -671,7 +757,7 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
         result = add_node( kind    = `path`
                            text    = ls_token-text
                            t_child = VALUE #( ( result ) ) ).
-      ELSEIF peek( )-kind = `op` AND peek( )-text = `[`.
+      ELSEIF peek( )-kind = `op` AND peek( )-text = `[` AND mv_endpoint = abap_false.
         unsupported( `a filter` ).
       ELSE.
         EXIT.
@@ -747,6 +833,93 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
           EXPORTING
             val = |{ cs_code-parse_error } - the expression ends too early|.
     ENDCASE.
+
+  ENDMETHOD.
+
+  METHOD parse_tests.
+
+    DATA lt_child TYPE ty_t_index.
+
+    " not( tests )
+    DATA(lv_start) = mv_pos.
+    IF accept( `not` ) = abap_true.
+      IF accept( `(` ) = abap_true.
+        DATA(lv_inner) = parse_tests( ).
+        expect( `)` ).
+        IF peek( )-kind = `end`.
+          result = add_node( kind    = `test_not`
+                             t_child = VALUE #( ( lv_inner ) ) ).
+          RETURN.
+        ENDIF.
+      ENDIF.
+      " not( ... ) was the start of an expression after all
+      mv_pos = lv_start.
+    ENDIF.
+
+    DO.
+      INSERT parse_positive_test( ) INTO TABLE lt_child.
+      IF accept( `,` ) = abap_false.
+        EXIT.
+      ENDIF.
+    ENDDO.
+    result = add_node( kind    = `tests`
+                       t_child = lt_child ).
+
+  ENDMETHOD.
+
+  METHOD parse_positive_test.
+
+    DATA(ls_token) = peek( ).
+
+    IF ls_token-kind = `op`.
+      CASE ls_token-text.
+        WHEN `<` OR `<=` OR `>` OR `>=` OR `=` OR `!=`.
+          " a comparison with an endpoint
+          mv_pos = ls_token-end.
+          result = add_node( kind    = `test_compare`
+                             text    = ls_token-text
+                             t_child = VALUE #( ( parse_additive( ) ) ) ).
+          RETURN.
+        WHEN `[` OR `(` OR `]`.
+          " an interval - or an expression in parentheses
+          DATA(lv_start) = mv_pos.
+          mv_pos = ls_token-end.
+          TRY.
+              mv_endpoint = abap_true.
+              DATA(lv_low) = parse_additive( ).
+              IF accept( `..` ) = abap_true.
+                DATA(lv_high) = parse_additive( ).
+                mv_endpoint = abap_false.
+                DATA(ls_close) = next( ).
+                IF ls_close-kind <> `op` OR ( ls_close-text <> `]` AND ls_close-text <> `)` AND ls_close-text <> `[` ).
+                  RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error
+                    EXPORTING
+                      val = |{ cs_code-parse_error } - an interval is not closed|.
+                ENDIF.
+                result = add_node( kind    = `test_interval`
+                                   text    = ls_token-text && ls_close-text
+                                   t_child = VALUE #( ( lv_low ) ( lv_high ) ) ).
+                RETURN.
+              ENDIF.
+            CATCH zabaputil_cx_util_dmn_error INTO DATA(lx_error).
+              mv_endpoint = abap_false.
+              IF ls_token-text <> `(`.
+                RAISE EXCEPTION lx_error.
+              ENDIF.
+          ENDTRY.
+          mv_endpoint = abap_false.
+          IF ls_token-text <> `(`.
+            RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error
+              EXPORTING
+                val = |{ cs_code-parse_error } - .. expected in an interval|.
+          ENDIF.
+          mv_pos = lv_start.
+      ENDCASE.
+    ENDIF.
+
+    " an expression the input is compared with
+    result = add_node( kind    = `test_equal`
+                       t_child = VALUE #( ( parse_expression( ) ) ) ).
 
   ENDMETHOD.
 
@@ -1012,6 +1185,88 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
     ENDIF.
     lv_date = lv_text(4) && lv_text+5(2) && lv_text+8(2).
     result = zabaputil_cl_util_dmn_value=>date( lv_date ).
+
+  ENDMETHOD.
+
+  METHOD eval_test.
+
+    DATA(ls_node) = mt_node[ node ].
+    CASE ls_node-kind.
+
+      WHEN `test_not`.
+        DATA(lo_inner) = eval_test( node  = ls_node-t_child[ 1 ]
+                                    input = input
+                                    scope = scope ).
+        IF lo_inner->kind = zabaputil_cl_util_dmn_value=>cs_kind-boolean.
+          DATA(lv_not) = xsdbool( lo_inner->value_boolean = abap_false ).
+          result = zabaputil_cl_util_dmn_value=>boolean( lv_not ).
+        ELSE.
+          result = lo_inner.
+        ENDIF.
+
+      WHEN `tests`.
+        " true when one test is true; null when none is and one is null
+        DATA(lv_null) = abap_false.
+        LOOP AT ls_node-t_child INTO DATA(lv_child).
+          DATA(lo_one) = eval_test( node  = lv_child
+                                    input = input
+                                    scope = scope ).
+          IF lo_one->kind = zabaputil_cl_util_dmn_value=>cs_kind-boolean AND lo_one->value_boolean = abap_true.
+            result = lo_one.
+            RETURN.
+          ELSEIF lo_one->kind <> zabaputil_cl_util_dmn_value=>cs_kind-boolean.
+            lv_null = abap_true.
+          ENDIF.
+        ENDLOOP.
+        result = COND #( WHEN lv_null = abap_true THEN zabaputil_cl_util_dmn_value=>null( )
+                         ELSE zabaputil_cl_util_dmn_value=>boolean( abap_false ) ).
+
+      WHEN `test_compare`.
+        result = eval_binary( operator = ls_node-text
+                              left     = input
+                              right    = eval( node  = ls_node-t_child[ 1 ]
+                                               scope = scope ) ).
+
+      WHEN `test_interval`.
+        DATA(lv_open) = substring( val = ls_node-text
+                                   len = 1 ).
+        DATA(lv_close) = substring( val = ls_node-text
+                                    off = 1 ).
+        DATA(lo_low) = eval_binary( operator = COND #( WHEN lv_open = `[` THEN `>=` ELSE `>` )
+                                    left     = input
+                                    right    = eval( node  = ls_node-t_child[ 1 ]
+                                                     scope = scope ) ).
+        DATA(lo_high) = eval_binary( operator = COND #( WHEN lv_close = `]` THEN `<=` ELSE `<` )
+                                     left     = input
+                                     right    = eval( node  = ls_node-t_child[ 2 ]
+                                                      scope = scope ) ).
+        IF truth( lo_low ) = `false` OR truth( lo_high ) = `false`.
+          result = zabaputil_cl_util_dmn_value=>boolean( abap_false ).
+        ELSEIF truth( lo_low ) = `null` OR truth( lo_high ) = `null`.
+          result = zabaputil_cl_util_dmn_value=>null( ).
+        ELSE.
+          result = zabaputil_cl_util_dmn_value=>boolean( abap_true ).
+        ENDIF.
+
+      WHEN `test_equal`.
+        DATA(lo_value) = eval( node  = ls_node-t_child[ 1 ]
+                               scope = scope ).
+        " an expression that is true for the input (? > 5) matches it
+        IF lo_value->kind = zabaputil_cl_util_dmn_value=>cs_kind-boolean
+            AND input->kind <> zabaputil_cl_util_dmn_value=>cs_kind-boolean.
+          result = lo_value.
+          RETURN.
+        ENDIF.
+        result = input->equals( lo_value ).
+        IF result->is_null( ) = abap_true.
+          " values of different kinds: no match
+          result = zabaputil_cl_util_dmn_value=>boolean( abap_false ).
+        ENDIF.
+
+      WHEN OTHERS.
+        result = zabaputil_cl_util_dmn_value=>null( ).
+
+    ENDCASE.
 
   ENDMETHOD.
 

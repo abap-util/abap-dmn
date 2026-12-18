@@ -136,7 +136,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
   An expression outside S-FEEL yields null and a message of code `UNSUPPORTED`; an error
   yields null and a message of its own.
   *Done when:* tests cover each construct, null in every operator, and division by zero.
-- [ ] **2.3 Unary tests.** `zabaputil_cl_util_dmn_feel=>test( tests input scope )` answers whether
+- [x] **2.3 Unary tests.** `zabaputil_cl_util_dmn_feel=>test( tests input scope )` answers whether
   an input entry matches the input: `-`, a list of positive tests separated by commas, `not(
   ... )`, a comparison with an endpoint (`< 5`, `>= Limit`), an interval (`[1..5]`, `(1..5)`,
   `]1..5[`), a literal or a name compared for equality, `null`.

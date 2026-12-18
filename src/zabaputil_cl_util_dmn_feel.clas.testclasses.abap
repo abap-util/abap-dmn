@@ -235,3 +235,167 @@ CLASS ltcl_expression IMPLEMENTATION.
   ENDMETHOD.
 
 ENDCLASS.
+
+
+CLASS ltcl_test DEFINITION FINAL
+  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+
+  PRIVATE SECTION.
+    DATA mo_feel TYPE REF TO zabaputil_cl_util_dmn_feel.
+
+    METHODS setup.
+
+    METHODS assert
+      IMPORTING
+        tests TYPE string
+        input TYPE REF TO zabaputil_cl_util_dmn_value
+        exp   TYPE string.
+
+    METHODS any FOR TESTING.
+    METHODS numbers FOR TESTING.
+    METHODS intervals FOR TESTING.
+    METHODS strings FOR TESTING.
+    METHODS booleans FOR TESTING.
+    METHODS dates FOR TESTING.
+    METHODS lists FOR TESTING.
+    METHODS negation FOR TESTING.
+    METHODS names FOR TESTING.
+    METHODS nulls FOR TESTING.
+    METHODS errors FOR TESTING.
+
+ENDCLASS.
+
+
+CLASS ltcl_test IMPLEMENTATION.
+
+  METHOD setup.
+
+    mo_feel = NEW #( ).
+
+  ENDMETHOD.
+
+  METHOD assert.
+
+    cl_abap_unit_assert=>assert_equals( exp = exp
+                                        act = mo_feel->test( tests = tests
+                                                             input = input
+                                                             scope = ltcl_expression=>scope( ) )->to_string( )
+                                        msg = |{ tests } for { input->to_string( ) }| ).
+
+  ENDMETHOD.
+
+  METHOD any.
+
+    assert( tests = `-`  input = zabaputil_cl_util_dmn_value=>number( 1 )   exp = `true` ).
+    assert( tests = ` `  input = zabaputil_cl_util_dmn_value=>null( )       exp = `true` ).
+
+  ENDMETHOD.
+
+  METHOD numbers.
+
+    DATA(lo_18) = zabaputil_cl_util_dmn_value=>number( 18 ).
+    assert( tests = `>=18`   input = lo_18 exp = `true` ).
+    assert( tests = `<18`    input = lo_18 exp = `false` ).
+    assert( tests = `> 17.5` input = lo_18 exp = `true` ).
+    assert( tests = `18`     input = lo_18 exp = `true` ).
+    assert( tests = `-18`    input = zabaputil_cl_util_dmn_value=>number( -18 ) exp = `true` ).
+    assert( tests = `= 18`   input = lo_18 exp = `true` ).
+    assert( tests = `!= 18`  input = lo_18 exp = `false` ).
+    assert( tests = `6*3`    input = lo_18 exp = `true` ).
+
+  ENDMETHOD.
+
+  METHOD intervals.
+
+    DATA(lo_5) = zabaputil_cl_util_dmn_value=>number( 5 ).
+    assert( tests = `[1..5]` input = lo_5 exp = `true` ).
+    assert( tests = `[1..5)` input = lo_5 exp = `false` ).
+    assert( tests = `[1..5[` input = lo_5 exp = `false` ).
+    assert( tests = `(5..10]` input = lo_5 exp = `false` ).
+    assert( tests = `]5..10]` input = lo_5 exp = `false` ).
+    assert( tests = `[5..10]` input = lo_5 exp = `true` ).
+    assert( tests = `[Age-14..Age]` input = lo_5 exp = `true` ).
+    assert( tests = `["a".."m"]` input = zabaputil_cl_util_dmn_value=>string( `f` ) exp = `true` ).
+    " an expression in parentheses is no interval
+    assert( tests = `(2+3)` input = lo_5 exp = `true` ).
+
+  ENDMETHOD.
+
+  METHOD strings.
+
+    DATA(lo_low) = zabaputil_cl_util_dmn_value=>string( `Low` ).
+    assert( tests = `"Medium","Low"` input = lo_low exp = `true` ).
+    assert( tests = `"High"`         input = lo_low exp = `false` ).
+    assert( tests = `"low"`          input = lo_low exp = `false` ).
+
+  ENDMETHOD.
+
+  METHOD booleans.
+
+    assert( tests = `true`  input = zabaputil_cl_util_dmn_value=>boolean( abap_true )  exp = `true` ).
+    assert( tests = `false` input = zabaputil_cl_util_dmn_value=>boolean( abap_true )  exp = `false` ).
+    assert( tests = `false` input = zabaputil_cl_util_dmn_value=>boolean( abap_false ) exp = `true` ).
+
+  ENDMETHOD.
+
+  METHOD dates.
+
+    DATA(lo_date) = zabaputil_cl_util_dmn_value=>date( '20240131' ).
+    assert( tests = `< date("2024-02-01")` input = lo_date exp = `true` ).
+    assert( tests = `[date("2024-01-01")..date("2024-01-31")]` input = lo_date exp = `true` ).
+    assert( tests = `date("2024-01-30")` input = lo_date exp = `false` ).
+
+  ENDMETHOD.
+
+  METHOD lists.
+
+    DATA(lo_7) = zabaputil_cl_util_dmn_value=>number( 7 ).
+    assert( tests = `<5, [6..8], >100` input = lo_7 exp = `true` ).
+    assert( tests = `<5, >100`         input = lo_7 exp = `false` ).
+
+  ENDMETHOD.
+
+  METHOD negation.
+
+    DATA(lo_low) = zabaputil_cl_util_dmn_value=>string( `Low` ).
+    assert( tests = `not("High")`         input = lo_low exp = `true` ).
+    assert( tests = `not("Medium","Low")` input = lo_low exp = `false` ).
+    assert( tests = `not(<5, >10)` input = zabaputil_cl_util_dmn_value=>number( 7 ) exp = `true` ).
+
+  ENDMETHOD.
+
+  METHOD names.
+
+    DATA(lo_1500) = zabaputil_cl_util_dmn_value=>number( 1500 ).
+    assert( tests = `>= Limit`         input = lo_1500 exp = `true` ).
+    assert( tests = `Order Amount`     input = lo_1500 exp = `true` ).
+    assert( tests = `? > Limit`        input = lo_1500 exp = `true` ).
+    assert( tests = `? < Limit`        input = lo_1500 exp = `false` ).
+
+  ENDMETHOD.
+
+  METHOD nulls.
+
+    DATA(lo_null) = zabaputil_cl_util_dmn_value=>null( ).
+    assert( tests = `null`     input = lo_null exp = `true` ).
+    assert( tests = `>5`       input = lo_null exp = `null` ).
+    assert( tests = `5`        input = lo_null exp = `false` ).
+    assert( tests = `not(null)` input = lo_null exp = `false` ).
+    assert( tests = `null` input = zabaputil_cl_util_dmn_value=>number( 5 ) exp = `false` ).
+    " a test that cannot decide on the input: no match, no message
+    assert( tests = `"High"` input = zabaputil_cl_util_dmn_value=>number( 5 ) exp = `false` ).
+
+  ENDMETHOD.
+
+  METHOD errors.
+
+    assert( tests = `[1..5`  input = zabaputil_cl_util_dmn_value=>number( 1 ) exp = `null` ).
+    assert( tests = `>`      input = zabaputil_cl_util_dmn_value=>number( 1 ) exp = `null` ).
+    cl_abap_unit_assert=>assert_equals( exp = 2
+                                        act = lines( mo_feel->t_message ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `PARSE_ERROR`
+                                        act = mo_feel->t_message[ 1 ]-code ).
+
+  ENDMETHOD.
+
+ENDCLASS.
