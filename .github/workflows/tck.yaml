@@ -1,0 +1,45 @@
+name: tck
+
+# The DMN TCK (https://github.com/dmn-tck/tck, Apache 2.0) through the
+# transpiled classes: the commit and the sha256 of its archive are pinned in
+# .github/tck.json, nothing of it is committed. Every test case of the
+# compliance levels 2 and 3 is passed, failed or not supported; the table goes
+# into the summary of the run, the report per test case is uploaded as the
+# artifact tck-report. The run fails when fewer test cases pass than the
+# number "passed" of .github/tck.json - a pull request that raises the number
+# raises it there.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tck-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tck:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: '22'
+    - run: npm ci
+    - run: npm run auto_transpile
+    - name: The TCK, pinned
+      run: node .github/scripts/tck-fetch.mjs "$RUNNER_TEMP/tck"
+    - name: Every test case
+      run: |
+        node .github/scripts/tck-run.mjs --tck "$RUNNER_TEMP/tck" \
+          --report "$RUNNER_TEMP/tck-report.json" --summary "$GITHUB_STEP_SUMMARY" --check
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      if: always()
+      with:
+        name: tck-report
+        path: ${{ runner.temp }}/tck-report.json

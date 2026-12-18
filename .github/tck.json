@@ -4,5 +4,5 @@
   "archive": "git archive --format=tar <commit> TestCases",
   "sha256": "b743fb47c348fadbf4a3e429cc36af85cdcd0de343e3b84d809910da20008cac",
   "levels": ["compliance-level-2", "compliance-level-3"],
-  "passed": 0
+  "passed": 320
 }

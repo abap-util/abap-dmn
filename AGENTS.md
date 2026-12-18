@@ -100,7 +100,9 @@ afterwards.
 
 CI on every pull request and push to `main`: the lints for Standard ABAP and ABAP Cloud
 (`ABAP_STANDARD`, `ABAP_CLOUD`), the rename check (`test_rename`), the transpiled unit tests
-twice (`test_unit`: as `main` ships and after the downport, linted at v702) and `sync`.
+twice (`test_unit`: as `main` ships and after the downport, linted at v702), `sync` and
+`tck` (the TCK, see below - it fails when fewer test cases pass than `.github/tck.json`
+records; a change that raises the number raises it there).
 `auto_downport` pushes the downport to the branch `702` on every push to `main`, `ABAP_702`
 lints it. Every action is pinned to a commit sha with the tag as a comment.
 

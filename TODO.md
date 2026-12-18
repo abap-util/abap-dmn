@@ -180,7 +180,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
   or `not supported` - not supported when the engine reports a message of code `UNSUPPORTED`.
   The report is a JSON file and a summary per level.
   *Done when:* the script runs locally and its numbers are written into `AGENTS.md`.
-- [ ] **3.3 Workflow `tck.yaml`** on every pull request and push to `main`: fetch, transpile,
+- [x] **3.3 Workflow `tck.yaml`** on every pull request and push to `main`: fetch, transpile,
   run, the report uploaded as an artifact. The workflow fails when the number of passed test
   cases falls below the one in `.github/tck.json`; a pull request that raises it raises the
   number there.
