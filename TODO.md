@@ -84,7 +84,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
   and the workflow `sync` as in abap-einvoice. The copies are never edited here.
   *Done when:* the script reproduces the copies, and the sync check fails for a change made
   only here.
-- [ ] **0.4 `LICENSES-THIRD-PARTY.txt`.** The notice and licence of technical-api for the
+- [x] **0.4 `LICENSES-THIRD-PARTY.txt`.** The notice and licence of technical-api for the
   copies, and of abap-einvoice for the setup taken from it.
 - [ ] **0.5 `AGENTS.md` and `CLAUDE.md`.** `AGENTS.md` is the single source of truth: what the
   repository is, the classes, the rules above, build and validation, the decisions taken.
