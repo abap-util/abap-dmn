@@ -147,7 +147,7 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
   `to_abap( value CHANGING data )` the other way round. The type of a data object is asked of
   the context class.
   *Done when:* tests convert each type both ways, and a structure with a nested table.
-- [ ] **2.5 `zabaputil_cl_util_dmn_table=>evaluate( table scope )`.** The input expressions
+- [x] **2.5 `zabaputil_cl_util_dmn_table=>evaluate( table scope )`.** The input expressions
   evaluated, every rule tested, the hit policy applied: UNIQUE (more than one hit is an error),
   ANY (hits with different outputs are an error), FIRST, PRIORITY (by the order of the output
   values), COLLECT with SUM, MIN, MAX, COUNT or none, RULE ORDER, OUTPUT ORDER. One output

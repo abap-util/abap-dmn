@@ -151,6 +151,12 @@ Choices TODO.md left open, and what was taken.
   object is decided by `rtti_get_type_kind( )` and `rtti_check_boolean( )` of the context
   class - no RTTI class is named here. A time, bytes and an object reference have no FEEL
   value yet and give null.
+- **No rule matches** (task 2.5): the default outputs when a column has one (null for the
+  others), else null - for every hit policy, COLLECT with COUNT aside, which counts 0.
+  PRIORITY and OUTPUT ORDER rank a value by its position in the output values of its
+  column, the first column first; a value they do not list comes last, equal ranks keep the
+  order of the rules. Input values and output values are not checked against the inputs and
+  outputs yet - that comes with the item definitions (task 4.5).
 - **One pull request for phases 0 to 3**, one commit per task in it - the owner reviews and
   merges the whole.
 
