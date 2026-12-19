@@ -132,10 +132,7 @@ function valueText(node) {
   if (components.length) {
     return `{${components.map((c) => `${name(c.attrs.name)}: ${valueText(c)}`).join(', ')}}`;
   }
-  if (!value) {
-    if (attr(node, 'nil') === 'true') return 'null';
-    return 'null';
-  }
+  if (!value) return 'null';
   if (attr(value, 'nil') === 'true') return 'null';
   // a value that holds structure itself
   if (kid(value, 'list') || kids(value, 'component').length) return valueText(value);
