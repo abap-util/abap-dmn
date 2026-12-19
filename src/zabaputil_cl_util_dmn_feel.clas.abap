@@ -258,7 +258,7 @@ CLASS zabaputil_cl_util_dmn_feel DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
-    "! The number of hex digits, upper case; -1 for a text that is none
+    "! The value of a text of hex digits, upper case; -1 for a text that is none
     CLASS-METHODS hex_value
       IMPORTING
         hex           TYPE string
