@@ -73,7 +73,7 @@ CLASS zabaputil_cl_util_dmn_feel DEFINITION
 
   PRIVATE SECTION.
 
-    TYPES ty_t_index TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+    TYPES ty_t_index TYPE STANDARD TABLE OF i WITH DEFAULT KEY.
 
     "! A node of the syntax tree
     TYPES:
@@ -87,7 +87,7 @@ CLASS zabaputil_cl_util_dmn_feel DEFINITION
         value   TYPE REF TO zabaputil_cl_util_dmn_value,
         t_child TYPE ty_t_index,
       END OF ty_s_node.
-    TYPES ty_t_node TYPE STANDARD TABLE OF ty_s_node WITH EMPTY KEY.
+    TYPES ty_t_node TYPE STANDARD TABLE OF ty_s_node WITH DEFAULT KEY.
 
     TYPES:
       BEGIN OF ty_s_token,
@@ -302,13 +302,22 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
 
   METHOD evaluate.
 
-    DATA(lo_scope) = COND #( WHEN scope IS BOUND THEN scope
-                             ELSE zabaputil_cl_util_dmn_value=>context( ) ).
+    DATA temp17 TYPE REF TO zabaputil_cl_util_dmn_value.
+    DATA lo_scope LIKE temp17.
+        DATA lv_root TYPE i.
+        DATA lx_error TYPE REF TO zabaputil_cx_util_dmn_error.
+        DATA lv_text TYPE string.
+    IF scope IS BOUND.
+      temp17 = scope.
+    ELSE.
+      temp17 = zabaputil_cl_util_dmn_value=>context( ).
+    ENDIF.
+    lo_scope = temp17.
     mv_element = element.
     TRY.
         prepare( text  = expression
                  scope = lo_scope ).
-        DATA(lv_root) = parse_expression( ).
+        lv_root = parse_expression( ).
         IF peek( )-kind <> `end`.
           RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error
             EXPORTING
@@ -316,8 +325,8 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
         ENDIF.
         result = eval( node  = lv_root
                        scope = lo_scope ).
-      CATCH zabaputil_cx_util_dmn_error INTO DATA(lx_error).
-        DATA(lv_text) = lx_error->get_text( ).
+      CATCH zabaputil_cx_util_dmn_error INTO lx_error.
+        lv_text = lx_error->get_text( ).
         add_message( code    = substring_before( val = lv_text
                                                  sub = ` - ` )
                      element = element
@@ -330,29 +339,49 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
 
   METHOD test.
 
-    DATA(lo_scope) = COND #( WHEN scope IS BOUND THEN scope
-                             ELSE zabaputil_cl_util_dmn_value=>context( ) ).
-    DATA(lo_input) = COND #( WHEN input IS BOUND THEN input
-                             ELSE zabaputil_cl_util_dmn_value=>null( ) ).
+    DATA temp18 TYPE REF TO zabaputil_cl_util_dmn_value.
+    DATA lo_scope LIKE temp18.
+    DATA temp19 TYPE REF TO zabaputil_cl_util_dmn_value.
+    DATA lo_input LIKE temp19.
+    DATA lv_tests TYPE string.
+    DATA lt_entry LIKE lo_scope->t_entry.
+    DATA temp20 TYPE zabaputil_cl_util_dmn_value=>ty_s_entry.
+        DATA lv_root TYPE i.
+        DATA lx_error TYPE REF TO zabaputil_cx_util_dmn_error.
+        DATA lv_text TYPE string.
+    IF scope IS BOUND.
+      temp18 = scope.
+    ELSE.
+      temp18 = zabaputil_cl_util_dmn_value=>context( ).
+    ENDIF.
+    lo_scope = temp18.
+    IF input IS BOUND.
+      temp19 = input.
+    ELSE.
+      temp19 = zabaputil_cl_util_dmn_value=>null( ).
+    ENDIF.
+    lo_input = temp19.
     mv_element = element.
 
     " - matches anything, an empty entry as well
-    DATA(lv_tests) = condense( tests ).
+    lv_tests = condense( tests ).
     IF lv_tests IS INITIAL OR lv_tests = `-`.
       result = zabaputil_cl_util_dmn_value=>boolean( abap_true ).
       RETURN.
     ENDIF.
 
     " the input under the name ?
-    DATA(lt_entry) = lo_scope->t_entry.
-    INSERT VALUE #( name  = `?`
-                    value = lo_input ) INTO TABLE lt_entry.
+    lt_entry = lo_scope->t_entry.
+    CLEAR temp20.
+    temp20-name = `?`.
+    temp20-value = lo_input.
+    INSERT temp20 INTO TABLE lt_entry.
     lo_scope = zabaputil_cl_util_dmn_value=>context( lt_entry ).
 
     TRY.
         prepare( text  = tests
                  scope = lo_scope ).
-        DATA(lv_root) = parse_tests( ).
+        lv_root = parse_tests( ).
         IF peek( )-kind <> `end`.
           RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error
             EXPORTING
@@ -361,8 +390,8 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
         result = eval_test( node  = lv_root
                             input = lo_input
                             scope = lo_scope ).
-      CATCH zabaputil_cx_util_dmn_error INTO DATA(lx_error).
-        DATA(lv_text) = lx_error->get_text( ).
+      CATCH zabaputil_cx_util_dmn_error INTO lx_error.
+        lv_text = lx_error->get_text( ).
         add_message( code    = substring_before( val = lv_text
                                                  sub = ` - ` )
                      element = element
@@ -375,14 +404,25 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
 
   METHOD add_message.
 
-    INSERT VALUE #( severity = `E`
-                    code     = code
-                    element  = element
-                    text     = text ) INTO TABLE t_message.
+    DATA temp21 TYPE zabaputil_cl_util_dmn_model=>ty_s_message.
+    CLEAR temp21.
+    temp21-severity = `E`.
+    temp21-code = code.
+    temp21-element = element.
+    temp21-text = text.
+    INSERT temp21 INTO TABLE t_message.
 
   ENDMETHOD.
 
   METHOD prepare.
+    DATA temp22 TYPE string_table.
+    DATA lt_sorted LIKE temp22.
+      DATA lv_longest TYPE i.
+      DATA lv_name LIKE LINE OF mt_name.
+        FIELD-SYMBOLS <temp23> LIKE LINE OF mt_name.
+        DATA temp24 LIKE sy-tabix.
+      FIELD-SYMBOLS <temp25> LIKE LINE OF mt_name.
+      DATA temp26 LIKE sy-tabix.
 
     CLEAR mt_node.
     CLEAR mt_name.
@@ -395,15 +435,28 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
     SORT mt_name BY table_line.
     DELETE ADJACENT DUPLICATES FROM mt_name.
     " the longest name first: Order Amount before Order
-    DATA(lt_sorted) = VALUE string_table( ).
+    CLEAR temp22.
+    lt_sorted = temp22.
     WHILE mt_name IS NOT INITIAL.
-      DATA(lv_longest) = 1.
-      LOOP AT mt_name INTO DATA(lv_name).
-        IF strlen( lv_name ) > strlen( mt_name[ lv_longest ] ).
+      lv_longest = 1.
+      LOOP AT mt_name INTO lv_name.
+        temp24 = sy-tabix.
+        READ TABLE mt_name INDEX lv_longest ASSIGNING <temp23>.
+        sy-tabix = temp24.
+        IF sy-subrc <> 0.
+          ASSERT 1 = 0.
+        ENDIF.
+        IF strlen( lv_name ) > strlen( <temp23> ).
           lv_longest = sy-tabix.
         ENDIF.
       ENDLOOP.
-      INSERT mt_name[ lv_longest ] INTO TABLE lt_sorted.
+      temp26 = sy-tabix.
+      READ TABLE mt_name INDEX lv_longest ASSIGNING <temp25>.
+      sy-tabix = temp26.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      INSERT <temp25> INTO TABLE lt_sorted.
       DELETE mt_name INDEX lv_longest.
     ENDWHILE.
     mt_name = lt_sorted.
@@ -412,18 +465,48 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
 
   METHOD functions.
 
-    result = VALUE #(
-      ( `date and time` ) ( `years and months duration` ) ( `string length` ) ( `upper case` )
-      ( `lower case` ) ( `substring before` ) ( `substring after` ) ( `starts with` ) ( `ends with` )
-      ( `string join` ) ( `list contains` ) ( `insert before` ) ( `index of` ) ( `distinct values` )
-      ( `list replace` ) ( `round up` ) ( `round down` ) ( `round half up` ) ( `round half down` )
-      ( `day of year` ) ( `day of week` ) ( `month of year` ) ( `week of year` ) ( `get value` )
-      ( `get entries` ) ( `context put` ) ( `context merge` ) ( `met by` ) ( `overlaps before` )
-      ( `overlaps after` ) ( `finished by` ) ( `started by` ) ( `is defined` ) ).
+    DATA temp27 TYPE string_table.
+    CLEAR temp27.
+    INSERT `date and time` INTO TABLE temp27.
+    INSERT `years and months duration` INTO TABLE temp27.
+    INSERT `string length` INTO TABLE temp27.
+    INSERT `upper case` INTO TABLE temp27.
+    INSERT `lower case` INTO TABLE temp27.
+    INSERT `substring before` INTO TABLE temp27.
+    INSERT `substring after` INTO TABLE temp27.
+    INSERT `starts with` INTO TABLE temp27.
+    INSERT `ends with` INTO TABLE temp27.
+    INSERT `string join` INTO TABLE temp27.
+    INSERT `list contains` INTO TABLE temp27.
+    INSERT `insert before` INTO TABLE temp27.
+    INSERT `index of` INTO TABLE temp27.
+    INSERT `distinct values` INTO TABLE temp27.
+    INSERT `list replace` INTO TABLE temp27.
+    INSERT `round up` INTO TABLE temp27.
+    INSERT `round down` INTO TABLE temp27.
+    INSERT `round half up` INTO TABLE temp27.
+    INSERT `round half down` INTO TABLE temp27.
+    INSERT `day of year` INTO TABLE temp27.
+    INSERT `day of week` INTO TABLE temp27.
+    INSERT `month of year` INTO TABLE temp27.
+    INSERT `week of year` INTO TABLE temp27.
+    INSERT `get value` INTO TABLE temp27.
+    INSERT `get entries` INTO TABLE temp27.
+    INSERT `context put` INTO TABLE temp27.
+    INSERT `context merge` INTO TABLE temp27.
+    INSERT `met by` INTO TABLE temp27.
+    INSERT `overlaps before` INTO TABLE temp27.
+    INSERT `overlaps after` INTO TABLE temp27.
+    INSERT `finished by` INTO TABLE temp27.
+    INSERT `started by` INTO TABLE temp27.
+    INSERT `is defined` INTO TABLE temp27.
+    result = temp27.
 
   ENDMETHOD.
 
   METHOD collect_names.
+        DATA ls_entry LIKE LINE OF value->t_entry.
+        DATA lo_item LIKE LINE OF value->t_item.
 
     " the names the scope holds, and the names of the entries of its
     " contexts - a path (Applicant.Monthly Income) needs them as well
@@ -432,7 +515,7 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
     ENDIF.
     CASE value->kind.
       WHEN zabaputil_cl_util_dmn_value=>cs_kind-context.
-        LOOP AT value->t_entry INTO DATA(ls_entry).
+        LOOP AT value->t_entry INTO ls_entry.
           IF ls_entry-name CA ` `.
             INSERT ls_entry-name INTO TABLE mt_name.
           ENDIF.
@@ -440,7 +523,7 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
                          depth = depth + 1 ).
         ENDLOOP.
       WHEN zabaputil_cl_util_dmn_value=>cs_kind-list.
-        LOOP AT value->t_item INTO DATA(lo_item).
+        LOOP AT value->t_item INTO lo_item.
           collect_names( value = lo_item
                          depth = depth + 1 ).
         ENDLOOP.
@@ -454,7 +537,8 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
     DATA lv_hex  TYPE string.
     DATA lv_byte TYPE x LENGTH 1.
 
-    DATA(lv_value) = value.
+    DATA lv_value LIKE value.
+    lv_value = value.
 
     IF lv_value < 128.
       lv_byte = lv_value.
@@ -489,7 +573,8 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
 
   METHOD hex_value.
 
-    DATA(lv_digits) = hex.
+    DATA lv_digits LIKE hex.
+    lv_digits = hex.
     IF lv_digits IS INITIAL OR lv_digits CN `0123456789ABCDEF`.
       result = -1.
       RETURN.
@@ -513,20 +598,26 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
 
   METHOD is_name_char.
 
-    result = xsdbool( char CA `abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_?`
-                      OR char > `~` ).
+    DATA temp1 TYPE xsdboolean.
+    temp1 = boolc( char CA `abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_?`
+OR char > `~` ).
+    result = temp1.
 
   ENDMETHOD.
 
   METHOD is_name_start.
 
-    result = xsdbool( is_name_char( char ) = abap_true AND is_digit( char ) = abap_false ).
+    DATA temp2 TYPE xsdboolean.
+    temp2 = boolc( is_name_char( char ) = abap_true AND is_digit( char ) = abap_false ).
+    result = temp2.
 
   ENDMETHOD.
 
   METHOD is_digit.
 
-    result = xsdbool( char CA `0123456789` AND strlen( char ) = 1 ).
+    DATA temp3 TYPE xsdboolean.
+    temp3 = boolc( char CA `0123456789` AND strlen( char ) = 1 ).
+    result = temp3.
 
   ENDMETHOD.
 
@@ -534,17 +625,23 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
 
     " the length of the longest name of the scope that starts at pos - a
     " blank of the name matches any run of blanks of the text
-    DATA(lv_length) = strlen( mv_text ).
-    LOOP AT mt_name INTO DATA(lv_name).
-      DATA(lv_i) = 0.
-      DATA(lv_j) = pos.
-      DATA(lv_ok) = abap_true.
+    DATA lv_length TYPE i.
+    DATA lv_name LIKE LINE OF mt_name.
+      DATA lv_i TYPE i.
+      DATA lv_j LIKE pos.
+      DATA lv_ok LIKE abap_true.
+        DATA lv_char TYPE string.
+    lv_length = strlen( mv_text ).
+    LOOP AT mt_name INTO lv_name.
+      lv_i = 0.
+      lv_j = pos.
+      lv_ok = abap_true.
       WHILE lv_i < strlen( lv_name ).
         IF lv_j >= lv_length.
           lv_ok = abap_false.
           EXIT.
         ENDIF.
-        DATA(lv_char) = substring( val = lv_name
+        lv_char = substring( val = lv_name
                                    off = lv_i
                                    len = 1 ).
         IF lv_char = ` `.
@@ -573,21 +670,42 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
 
   METHOD peek.
 
-    DATA(lv_length) = strlen( mv_text ).
-    DATA(lv_pos) = mv_pos.
+    DATA lv_length TYPE i.
+    DATA lv_pos LIKE mv_pos.
+    DATA lv_char TYPE string.
+    DATA temp29 TYPE string.
+    DATA lv_next LIKE temp29.
+    DATA lv_end LIKE lv_pos.
+        DATA lv_after TYPE i.
+      DATA lv_value TYPE string.
+        DATA lv_c TYPE string.
+              DATA temp30 TYPE i.
+              DATA lv_digits LIKE temp30.
+              DATA lv_hex TYPE string.
+              DATA lv_code TYPE i.
+                DATA lv_low TYPE i.
+      DATA lv_match TYPE i.
+    lv_length = strlen( mv_text ).
+    lv_pos = mv_pos.
     WHILE lv_pos < lv_length AND char_at( lv_pos ) CA | \t\n\r|.
       lv_pos = lv_pos + 1.
     ENDWHILE.
     mv_pos = lv_pos.
     IF lv_pos >= lv_length.
-      result = VALUE #( kind = `end`
-                        end  = lv_pos ).
+      CLEAR result.
+      result-kind = `end`.
+      result-end = lv_pos.
       RETURN.
     ENDIF.
 
-    DATA(lv_char) = char_at( lv_pos ).
-    DATA(lv_next) = COND string( WHEN lv_pos + 1 < lv_length THEN mv_text+lv_pos(2) ).
-    DATA(lv_end) = lv_pos.
+    lv_char = char_at( lv_pos ).
+    IF lv_pos + 1 < lv_length.
+      temp29 = mv_text+lv_pos(2).
+    ELSE.
+      CLEAR temp29.
+    ENDIF.
+    lv_next = temp29.
+    lv_end = lv_pos.
 
     IF is_digit( lv_char ) = abap_true
         OR ( lv_char = `.` AND strlen( lv_next ) = 2 AND is_digit( substring( val = lv_next
@@ -597,7 +715,7 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
         lv_end = lv_end + 1.
       ENDWHILE.
       IF lv_end + 1 < lv_length AND char_at( lv_end ) = `.`.
-        DATA(lv_after) = lv_end + 1.
+        lv_after = lv_end + 1.
         IF is_digit( char_at( lv_after ) ) = abap_true.
           lv_end = lv_after.
           WHILE lv_end < lv_length AND is_digit( char_at( lv_end ) ) = abap_true.
@@ -605,15 +723,16 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
           ENDWHILE.
         ENDIF.
       ENDIF.
-      result = VALUE #( kind = `number`
-                        text = substring( val = mv_text
-                                          off = lv_pos
-                                          len = lv_end - lv_pos )
-                        end  = lv_end ).
+      CLEAR result.
+      result-kind = `number`.
+      result-text = substring( val = mv_text
+off = lv_pos
+len = lv_end - lv_pos ).
+      result-end = lv_end.
 
     ELSEIF lv_char = `"`.
       " a string, with its escapes
-      DATA(lv_value) = ``.
+      lv_value = ``.
       lv_end = lv_pos + 1.
       DO.
         IF lv_end >= lv_length.
@@ -621,7 +740,7 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
             EXPORTING
               val = |{ cs_code-parse_error } - a string is not closed|.
         ENDIF.
-        DATA(lv_c) = char_at( lv_end ).
+        lv_c = char_at( lv_end ).
         IF lv_c = `"`.
           lv_end = lv_end + 1.
           EXIT.
@@ -638,8 +757,13 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
               lv_value = lv_value && char_at( lv_end ).
             WHEN `u` OR `U`.
               " \u and four hex digits, \U and six
-              DATA(lv_digits) = COND i( WHEN char_at( lv_end ) = `u` THEN 4 ELSE 6 ).
-              DATA(lv_hex) = to_upper( substring( val = mv_text
+              IF char_at( lv_end ) = `u`.
+                temp30 = 4.
+              ELSE.
+                temp30 = 6.
+              ENDIF.
+              lv_digits = temp30.
+              lv_hex = to_upper( substring( val = mv_text
                                                   off = lv_end + 1
                                                   len = nmin( val1 = lv_digits
                                                               val2 = lv_length - lv_end - 1 ) ) ).
@@ -648,12 +772,12 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
                   EXPORTING
                     val = |{ cs_code-parse_error } - \\{ char_at( lv_end ) } needs { lv_digits } hex digits|.
               ENDIF.
-              DATA(lv_code) = hex_value( lv_hex ).
+              lv_code = hex_value( lv_hex ).
               lv_end = lv_end + lv_digits.
               " a high surrogate and the low one behind it are one code point
               IF lv_code >= 55296 AND lv_code <= 56319 AND lv_end + 6 < lv_length
                   AND char_at( lv_end + 1 ) = `\` AND to_upper( char_at( lv_end + 2 ) ) = `U`.
-                DATA(lv_low) = hex_value( to_upper( substring( val = mv_text
+                lv_low = hex_value( to_upper( substring( val = mv_text
                                                                off = lv_end + 3
                                                                len = 4 ) ) ).
                 IF lv_low >= 56320 AND lv_low <= 57343.
@@ -670,13 +794,14 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
         ENDIF.
         lv_end = lv_end + 1.
       ENDDO.
-      result = VALUE #( kind = `string`
-                        text = lv_value
-                        end  = lv_end ).
+      CLEAR result.
+      result-kind = `string`.
+      result-text = lv_value.
+      result-end = lv_end.
 
     ELSEIF is_name_start( lv_char ) = abap_true.
       " a name of the scope, with blanks - else one word
-      DATA(lv_match) = match_name( lv_pos ).
+      lv_match = match_name( lv_pos ).
       IF lv_match > 0.
         lv_end = lv_pos + lv_match.
       ELSE.
@@ -684,22 +809,25 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
           lv_end = lv_end + 1.
         ENDWHILE.
       ENDIF.
-      result = VALUE #( kind = `name`
-                        text = condense( substring( val = mv_text
-                                                    off = lv_pos
-                                                    len = lv_end - lv_pos ) )
-                        end  = lv_end ).
+      CLEAR result.
+      result-kind = `name`.
+      result-text = condense( substring( val = mv_text
+off = lv_pos
+len = lv_end - lv_pos ) ).
+      result-end = lv_end.
 
     ELSE.
       " an operator: the two-character ones first
       IF lv_next = `**` OR lv_next = `<=` OR lv_next = `>=` OR lv_next = `!=` OR lv_next = `..`.
-        result = VALUE #( kind = `op`
-                          text = lv_next
-                          end  = lv_pos + 2 ).
+        CLEAR result.
+        result-kind = `op`.
+        result-text = lv_next.
+        result-end = lv_pos + 2.
       ELSE.
-        result = VALUE #( kind = `op`
-                          text = lv_char
-                          end  = lv_pos + 1 ).
+        CLEAR result.
+        result-kind = `op`.
+        result-text = lv_char.
+        result-end = lv_pos + 1.
       ENDIF.
     ENDIF.
 
@@ -714,7 +842,8 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
 
   METHOD accept.
 
-    DATA(ls_token) = peek( ).
+    DATA ls_token TYPE zabaputil_cl_util_dmn_feel=>ty_s_token.
+    ls_token = peek( ).
     IF ( ls_token-kind = `op` OR ls_token-kind = `name` ) AND ls_token-text = text.
       mv_pos = ls_token-end.
       result = abap_true.
@@ -742,17 +871,21 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
 
   METHOD add_node.
 
-    INSERT VALUE #( kind    = kind
-                    text    = text
-                    value   = value
-                    t_child = t_child ) INTO TABLE mt_node.
+    DATA temp31 TYPE zabaputil_cl_util_dmn_feel=>ty_s_node.
+    CLEAR temp31.
+    temp31-kind = kind.
+    temp31-text = text.
+    temp31-value = value.
+    temp31-t_child = t_child.
+    INSERT temp31 INTO TABLE mt_node.
     result = lines( mt_node ).
 
   ENDMETHOD.
 
   METHOD parse_expression.
 
-    DATA(ls_token) = peek( ).
+    DATA ls_token TYPE zabaputil_cl_util_dmn_feel=>ty_s_token.
+    ls_token = peek( ).
     IF ls_token-kind = `name`.
       CASE ls_token-text.
         WHEN `if` OR `for` OR `some` OR `every` OR `function`.
@@ -764,36 +897,49 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD parse_disjunction.
+      DATA temp32 TYPE zabaputil_cl_util_dmn_feel=>ty_t_index.
 
     result = parse_conjunction( ).
     WHILE accept( `or` ) = abap_true.
+      CLEAR temp32.
+      INSERT result INTO TABLE temp32.
+      INSERT parse_conjunction( ) INTO TABLE temp32.
       result = add_node( kind    = `or`
-                         t_child = VALUE #( ( result ) ( parse_conjunction( ) ) ) ).
+                         t_child = temp32 ).
     ENDWHILE.
 
   ENDMETHOD.
 
   METHOD parse_conjunction.
+      DATA temp34 TYPE zabaputil_cl_util_dmn_feel=>ty_t_index.
 
     result = parse_comparison( ).
     WHILE accept( `and` ) = abap_true.
+      CLEAR temp34.
+      INSERT result INTO TABLE temp34.
+      INSERT parse_comparison( ) INTO TABLE temp34.
       result = add_node( kind    = `and`
-                         t_child = VALUE #( ( result ) ( parse_comparison( ) ) ) ).
+                         t_child = temp34 ).
     ENDWHILE.
 
   ENDMETHOD.
 
   METHOD parse_comparison.
+    DATA ls_token TYPE zabaputil_cl_util_dmn_feel=>ty_s_token.
+          DATA temp36 TYPE zabaputil_cl_util_dmn_feel=>ty_t_index.
 
     result = parse_additive( ).
-    DATA(ls_token) = peek( ).
+    ls_token = peek( ).
     IF ls_token-kind = `op`.
       CASE ls_token-text.
         WHEN `=` OR `!=` OR `<` OR `<=` OR `>` OR `>=`.
           mv_pos = ls_token-end.
+          CLEAR temp36.
+          INSERT result INTO TABLE temp36.
+          INSERT parse_additive( ) INTO TABLE temp36.
           result = add_node( kind    = `binary`
                              text    = ls_token-text
-                             t_child = VALUE #( ( result ) ( parse_additive( ) ) ) ).
+                             t_child = temp36 ).
       ENDCASE.
     ELSEIF ls_token-kind = `name`.
       CASE ls_token-text.
@@ -805,43 +951,56 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD parse_additive.
+      DATA ls_token TYPE zabaputil_cl_util_dmn_feel=>ty_s_token.
+      DATA temp38 TYPE zabaputil_cl_util_dmn_feel=>ty_t_index.
 
     result = parse_multiplicative( ).
     DO.
-      DATA(ls_token) = peek( ).
+      ls_token = peek( ).
       IF ls_token-kind <> `op` OR ( ls_token-text <> `+` AND ls_token-text <> `-` ).
         EXIT.
       ENDIF.
       mv_pos = ls_token-end.
+      CLEAR temp38.
+      INSERT result INTO TABLE temp38.
+      INSERT parse_multiplicative( ) INTO TABLE temp38.
       result = add_node( kind    = `binary`
                          text    = ls_token-text
-                         t_child = VALUE #( ( result ) ( parse_multiplicative( ) ) ) ).
+                         t_child = temp38 ).
     ENDDO.
 
   ENDMETHOD.
 
   METHOD parse_multiplicative.
+      DATA ls_token TYPE zabaputil_cl_util_dmn_feel=>ty_s_token.
+      DATA temp40 TYPE zabaputil_cl_util_dmn_feel=>ty_t_index.
 
     result = parse_power( ).
     DO.
-      DATA(ls_token) = peek( ).
+      ls_token = peek( ).
       IF ls_token-kind <> `op` OR ( ls_token-text <> `*` AND ls_token-text <> `/` ).
         EXIT.
       ENDIF.
       mv_pos = ls_token-end.
+      CLEAR temp40.
+      INSERT result INTO TABLE temp40.
+      INSERT parse_power( ) INTO TABLE temp40.
       result = add_node( kind    = `binary`
                          text    = ls_token-text
-                         t_child = VALUE #( ( result ) ( parse_power( ) ) ) ).
+                         t_child = temp40 ).
     ENDDO.
 
   ENDMETHOD.
 
   METHOD parse_unary.
+      DATA temp42 TYPE zabaputil_cl_util_dmn_feel=>ty_t_index.
 
     " the minus binds tighter than **: -3 ** 2 is 9
     IF accept( `-` ) = abap_true.
+      CLEAR temp42.
+      INSERT parse_unary( ) INTO TABLE temp42.
       result = add_node( kind    = `negate`
-                         t_child = VALUE #( ( parse_unary( ) ) ) ).
+                         t_child = temp42 ).
     ELSE.
       result = parse_postfix( ).
     ENDIF.
@@ -849,31 +1008,39 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD parse_power.
+      DATA temp44 TYPE zabaputil_cl_util_dmn_feel=>ty_t_index.
 
     " ** is left-associative: 3 ** 4 ** 5 is (3 ** 4) ** 5
     result = parse_unary( ).
     WHILE accept( `**` ) = abap_true.
+      CLEAR temp44.
+      INSERT result INTO TABLE temp44.
+      INSERT parse_unary( ) INTO TABLE temp44.
       result = add_node( kind    = `binary`
                          text    = `**`
-                         t_child = VALUE #( ( result ) ( parse_unary( ) ) ) ).
+                         t_child = temp44 ).
     ENDWHILE.
 
   ENDMETHOD.
 
   METHOD parse_postfix.
+        DATA ls_token TYPE zabaputil_cl_util_dmn_feel=>ty_s_token.
+        DATA temp46 TYPE zabaputil_cl_util_dmn_feel=>ty_t_index.
 
     result = parse_primary( ).
     DO.
       IF accept( `.` ) = abap_true.
-        DATA(ls_token) = next( ).
+        ls_token = next( ).
         IF ls_token-kind <> `name`.
           RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error
             EXPORTING
               val = |{ cs_code-parse_error } - a name expected after the dot at { mv_pos + 1 }|.
         ENDIF.
+        CLEAR temp46.
+        INSERT result INTO TABLE temp46.
         result = add_node( kind    = `path`
                            text    = ls_token-text
-                           t_child = VALUE #( ( result ) ) ).
+                           t_child = temp46 ).
       ELSEIF peek( )-kind = `op` AND peek( )-text = `[` AND mv_endpoint = abap_false.
         unsupported( `a filter` ).
       ELSE.
@@ -887,22 +1054,29 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
 
     DATA lt_child TYPE ty_t_index.
 
-    DATA(ls_token) = next( ).
+    DATA ls_token TYPE zabaputil_cl_util_dmn_feel=>ty_s_token.
+        DATA lv_number LIKE ls_token-text.
+        DATA temp48 TYPE decfloat34.
+            DATA lv_true TYPE abap_bool.
+            DATA temp4 TYPE xsdboolean.
+    ls_token = next( ).
     CASE ls_token-kind.
       WHEN `number`.
-        DATA(lv_number) = ls_token-text.
+        lv_number = ls_token-text.
         IF lv_number(1) = `.`.
           lv_number = `0` && lv_number.
         ENDIF.
+        temp48 = lv_number.
         result = add_node( kind  = `literal`
-                           value = zabaputil_cl_util_dmn_value=>number( CONV decfloat34( lv_number ) ) ).
+                           value = zabaputil_cl_util_dmn_value=>number( temp48 ) ).
       WHEN `string`.
         result = add_node( kind  = `literal`
                            value = zabaputil_cl_util_dmn_value=>string( ls_token-text ) ).
       WHEN `name`.
         CASE ls_token-text.
           WHEN `true` OR `false`.
-            DATA(lv_true) = xsdbool( ls_token-text = `true` ).
+            temp4 = boolc( ls_token-text = `true` ).
+            lv_true = temp4.
             result = add_node( kind  = `literal`
                                value = zabaputil_cl_util_dmn_value=>boolean( lv_true ) ).
             RETURN.
@@ -958,14 +1132,19 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
     DATA lt_child TYPE ty_t_index.
 
     " not( tests )
-    DATA(lv_start) = mv_pos.
+    DATA lv_start LIKE mv_pos.
+        DATA lv_inner TYPE i.
+          DATA temp49 TYPE zabaputil_cl_util_dmn_feel=>ty_t_index.
+    lv_start = mv_pos.
     IF accept( `not` ) = abap_true.
       IF accept( `(` ) = abap_true.
-        DATA(lv_inner) = parse_tests( ).
+        lv_inner = parse_tests( ).
         expect( `)` ).
         IF peek( )-kind = `end`.
+          CLEAR temp49.
+          INSERT lv_inner INTO TABLE temp49.
           result = add_node( kind    = `test_not`
-                             t_child = VALUE #( ( lv_inner ) ) ).
+                             t_child = temp49 ).
           RETURN.
         ENDIF.
       ENDIF.
@@ -986,39 +1165,53 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
 
   METHOD parse_positive_test.
 
-    DATA(ls_token) = peek( ).
+    DATA ls_token TYPE zabaputil_cl_util_dmn_feel=>ty_s_token.
+          DATA temp51 TYPE zabaputil_cl_util_dmn_feel=>ty_t_index.
+          DATA lv_start LIKE mv_pos.
+              DATA lv_low TYPE i.
+                DATA lv_high TYPE i.
+                DATA ls_close TYPE zabaputil_cl_util_dmn_feel=>ty_s_token.
+                DATA temp53 TYPE zabaputil_cl_util_dmn_feel=>ty_t_index.
+              DATA lx_error TYPE REF TO zabaputil_cx_util_dmn_error.
+    DATA temp55 TYPE zabaputil_cl_util_dmn_feel=>ty_t_index.
+    ls_token = peek( ).
 
     IF ls_token-kind = `op`.
       CASE ls_token-text.
         WHEN `<` OR `<=` OR `>` OR `>=` OR `=` OR `!=`.
           " a comparison with an endpoint
           mv_pos = ls_token-end.
+          CLEAR temp51.
+          INSERT parse_additive( ) INTO TABLE temp51.
           result = add_node( kind    = `test_compare`
                              text    = ls_token-text
-                             t_child = VALUE #( ( parse_additive( ) ) ) ).
+                             t_child = temp51 ).
           RETURN.
         WHEN `[` OR `(` OR `]`.
           " an interval - or an expression in parentheses
-          DATA(lv_start) = mv_pos.
+          lv_start = mv_pos.
           mv_pos = ls_token-end.
           TRY.
               mv_endpoint = abap_true.
-              DATA(lv_low) = parse_additive( ).
+              lv_low = parse_additive( ).
               IF accept( `..` ) = abap_true.
-                DATA(lv_high) = parse_additive( ).
+                lv_high = parse_additive( ).
                 mv_endpoint = abap_false.
-                DATA(ls_close) = next( ).
+                ls_close = next( ).
                 IF ls_close-kind <> `op` OR ( ls_close-text <> `]` AND ls_close-text <> `)` AND ls_close-text <> `[` ).
                   RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error
                     EXPORTING
                       val = |{ cs_code-parse_error } - an interval is not closed|.
                 ENDIF.
+                CLEAR temp53.
+                INSERT lv_low INTO TABLE temp53.
+                INSERT lv_high INTO TABLE temp53.
                 result = add_node( kind    = `test_interval`
                                    text    = ls_token-text && ls_close-text
-                                   t_child = VALUE #( ( lv_low ) ( lv_high ) ) ).
+                                   t_child = temp53 ).
                 RETURN.
               ENDIF.
-            CATCH zabaputil_cx_util_dmn_error INTO DATA(lx_error).
+            CATCH zabaputil_cx_util_dmn_error INTO lx_error.
               mv_endpoint = abap_false.
               IF ls_token-text <> `(`.
                 RAISE EXCEPTION lx_error.
@@ -1035,8 +1228,10 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
     ENDIF.
 
     " an expression the input is compared with
+    CLEAR temp55.
+    INSERT parse_expression( ) INTO TABLE temp55.
     result = add_node( kind    = `test_equal`
-                       t_child = VALUE #( ( parse_expression( ) ) ) ).
+                       t_child = temp55 ).
 
   ENDMETHOD.
 
@@ -1044,7 +1239,38 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
 
     DATA lt_argument TYPE zabaputil_cl_util_dmn_value=>ty_t_value.
 
-    DATA(ls_node) = mt_node[ node ].
+    DATA ls_node LIKE LINE OF mt_node.
+    FIELD-SYMBOLS <temp7> LIKE LINE OF mt_node.
+    DATA temp8 LIKE sy-tabix.
+        DATA lo_base TYPE REF TO zabaputil_cl_util_dmn_value.
+        FIELD-SYMBOLS <temp9> LIKE LINE OF ls_node-t_child.
+        DATA temp10 LIKE sy-tabix.
+        DATA lo_operand TYPE REF TO zabaputil_cl_util_dmn_value.
+        FIELD-SYMBOLS <temp11> LIKE LINE OF ls_node-t_child.
+        DATA temp12 LIKE sy-tabix.
+        FIELD-SYMBOLS <temp57> LIKE LINE OF ls_node-t_child.
+        DATA temp58 LIKE sy-tabix.
+        FIELD-SYMBOLS <temp13> LIKE LINE OF ls_node-t_child.
+        DATA temp14 LIKE sy-tabix.
+        DATA lv_left TYPE string.
+        FIELD-SYMBOLS <temp15> LIKE LINE OF ls_node-t_child.
+        DATA temp16 LIKE sy-tabix.
+        DATA lv_right TYPE string.
+        FIELD-SYMBOLS <temp17> LIKE LINE OF ls_node-t_child.
+        DATA temp18 LIKE sy-tabix.
+        DATA temp59 TYPE string.
+        DATA lv_wins LIKE temp59.
+          DATA lv_bool TYPE abap_bool.
+          DATA temp5 TYPE xsdboolean.
+          DATA temp6 TYPE xsdboolean.
+        DATA lv_child LIKE LINE OF ls_node-t_child.
+    temp8 = sy-tabix.
+    READ TABLE mt_node INDEX node ASSIGNING <temp7>.
+    sy-tabix = temp8.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    ls_node = <temp7>.
     CASE ls_node-kind.
 
       WHEN `literal`.
@@ -1061,7 +1287,13 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
         result = scope->get( ls_node-text ).
 
       WHEN `path`.
-        DATA(lo_base) = eval( node  = ls_node-t_child[ 1 ]
+        temp10 = sy-tabix.
+        READ TABLE ls_node-t_child INDEX 1 ASSIGNING <temp9>.
+        sy-tabix = temp10.
+        IF sy-subrc <> 0.
+          ASSERT 1 = 0.
+        ENDIF.
+        lo_base = eval( node  = <temp9>
                               scope = scope ).
         IF lo_base->kind = zabaputil_cl_util_dmn_value=>cs_kind-date.
           unsupported( |the property { ls_node-text } of a date| ).
@@ -1069,7 +1301,13 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
         result = lo_base->get( ls_node-text ).
 
       WHEN `negate`.
-        DATA(lo_operand) = eval( node  = ls_node-t_child[ 1 ]
+        temp12 = sy-tabix.
+        READ TABLE ls_node-t_child INDEX 1 ASSIGNING <temp11>.
+        sy-tabix = temp12.
+        IF sy-subrc <> 0.
+          ASSERT 1 = 0.
+        ENDIF.
+        lo_operand = eval( node  = <temp11>
                                  scope = scope ).
         IF lo_operand->kind = zabaputil_cl_util_dmn_value=>cs_kind-number.
           result = zabaputil_cl_util_dmn_value=>number( 0 - lo_operand->value_number ).
@@ -1083,31 +1321,62 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
         ENDIF.
 
       WHEN `binary`.
+        temp58 = sy-tabix.
+        READ TABLE ls_node-t_child INDEX 1 ASSIGNING <temp57>.
+        sy-tabix = temp58.
+        IF sy-subrc <> 0.
+          ASSERT 1 = 0.
+        ENDIF.
+        temp14 = sy-tabix.
+        READ TABLE ls_node-t_child INDEX 2 ASSIGNING <temp13>.
+        sy-tabix = temp14.
+        IF sy-subrc <> 0.
+          ASSERT 1 = 0.
+        ENDIF.
         result = eval_binary( operator = ls_node-text
-                              left     = eval( node  = ls_node-t_child[ 1 ]
+                              left     = eval( node  = <temp57>
                                                scope = scope )
-                              right    = eval( node  = ls_node-t_child[ 2 ]
+                              right    = eval( node  = <temp13>
                                                scope = scope ) ).
 
       WHEN `and` OR `or`.
         " ternary logic: false wins for and, true for or; else null
-        DATA(lv_left) = truth( eval( node  = ls_node-t_child[ 1 ]
+        temp16 = sy-tabix.
+        READ TABLE ls_node-t_child INDEX 1 ASSIGNING <temp15>.
+        sy-tabix = temp16.
+        IF sy-subrc <> 0.
+          ASSERT 1 = 0.
+        ENDIF.
+        lv_left = truth( eval( node  = <temp15>
                                      scope = scope ) ).
-        DATA(lv_right) = truth( eval( node  = ls_node-t_child[ 2 ]
+        temp18 = sy-tabix.
+        READ TABLE ls_node-t_child INDEX 2 ASSIGNING <temp17>.
+        sy-tabix = temp18.
+        IF sy-subrc <> 0.
+          ASSERT 1 = 0.
+        ENDIF.
+        lv_right = truth( eval( node  = <temp17>
                                       scope = scope ) ).
-        DATA(lv_wins) = COND string( WHEN ls_node-kind = `and` THEN `false` ELSE `true` ).
+        IF ls_node-kind = `and`.
+          temp59 = `false`.
+        ELSE.
+          temp59 = `true`.
+        ENDIF.
+        lv_wins = temp59.
         IF lv_left = lv_wins OR lv_right = lv_wins.
-          DATA(lv_bool) = xsdbool( lv_wins = `true` ).
+          temp5 = boolc( lv_wins = `true` ).
+          lv_bool = temp5.
           result = zabaputil_cl_util_dmn_value=>boolean( lv_bool ).
         ELSEIF lv_left = `null` OR lv_right = `null`.
           result = zabaputil_cl_util_dmn_value=>null( ).
         ELSE.
-          lv_bool = xsdbool( lv_wins = `false` ).
+          temp6 = boolc( lv_wins = `false` ).
+          lv_bool = temp6.
           result = zabaputil_cl_util_dmn_value=>boolean( lv_bool ).
         ENDIF.
 
       WHEN `call`.
-        LOOP AT ls_node-t_child INTO DATA(lv_child).
+        LOOP AT ls_node-t_child INTO lv_child.
           INSERT eval( node  = lv_child
                        scope = scope ) INTO TABLE lt_argument.
         ENDLOOP.
@@ -1122,9 +1391,15 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD truth.
+      DATA temp60 TYPE string.
 
     IF value->kind = zabaputil_cl_util_dmn_value=>cs_kind-boolean.
-      result = COND #( WHEN value->value_boolean = abap_true THEN `true` ELSE `false` ).
+      IF value->value_boolean = abap_true.
+        temp60 = `true`.
+      ELSE.
+        temp60 = `false`.
+      ENDIF.
+      result = temp60.
     ELSE.
       result = `null`.
     ENDIF.
@@ -1132,22 +1407,37 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD eval_binary.
+        DATA lo_equal TYPE REF TO zabaputil_cl_util_dmn_value.
+          DATA lv_differs TYPE abap_bool.
+          DATA temp7 TYPE xsdboolean.
+        DATA lv_order TYPE i.
+        DATA temp61 TYPE abap_bool.
+            DATA temp8 TYPE xsdboolean.
+            DATA temp9 TYPE xsdboolean.
+            DATA temp10 TYPE xsdboolean.
+            DATA temp11 TYPE xsdboolean.
+        DATA lv_holds LIKE temp61.
+    DATA lv_left LIKE left->value_number.
+    DATA lv_right LIKE right->value_number.
+    DATA lv_result TYPE decfloat34.
+        DATA lx_arithmetic TYPE REF TO cx_sy_arithmetic_error.
 
     CASE operator.
       WHEN `=`.
         result = left->equals( right ).
         RETURN.
       WHEN `!=`.
-        DATA(lo_equal) = left->equals( right ).
+        lo_equal = left->equals( right ).
         IF lo_equal->kind = zabaputil_cl_util_dmn_value=>cs_kind-boolean.
-          DATA(lv_differs) = xsdbool( lo_equal->value_boolean = abap_false ).
+          temp7 = boolc( lo_equal->value_boolean = abap_false ).
+          lv_differs = temp7.
           result = zabaputil_cl_util_dmn_value=>boolean( lv_differs ).
         ELSE.
           result = lo_equal.
         ENDIF.
         RETURN.
       WHEN `<` OR `<=` OR `>` OR `>=`.
-        DATA(lv_order) = left->compare( right ).
+        lv_order = left->compare( right ).
         IF lv_order = zabaputil_cl_util_dmn_value=>cv_incomparable.
           IF left->is_null( ) = abap_false AND right->is_null( ) = abap_false.
             add_message( code    = cs_code-type_error
@@ -1157,11 +1447,21 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
           result = zabaputil_cl_util_dmn_value=>null( ).
           RETURN.
         ENDIF.
-        DATA(lv_holds) = SWITCH abap_bool( operator
-                                           WHEN `<`  THEN xsdbool( lv_order < 0 )
-                                           WHEN `<=` THEN xsdbool( lv_order <= 0 )
-                                           WHEN `>`  THEN xsdbool( lv_order > 0 )
-                                           ELSE xsdbool( lv_order >= 0 ) ).
+        CASE operator.
+          WHEN `<`.
+            temp8 = boolc( lv_order < 0 ).
+            temp61 = temp8.
+          WHEN `<=`.
+            temp9 = boolc( lv_order <= 0 ).
+            temp61 = temp9.
+          WHEN `>`.
+            temp10 = boolc( lv_order > 0 ).
+            temp61 = temp10.
+          WHEN OTHERS.
+            temp11 = boolc( lv_order >= 0 ).
+            temp61 = temp11.
+        ENDCASE.
+        lv_holds = temp61.
         result = zabaputil_cl_util_dmn_value=>boolean( lv_holds ).
         RETURN.
     ENDCASE.
@@ -1187,9 +1487,8 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
       RETURN.
     ENDIF.
 
-    DATA(lv_left) = left->value_number.
-    DATA(lv_right) = right->value_number.
-    DATA lv_result TYPE decfloat34.
+    lv_left = left->value_number.
+    lv_right = right->value_number.
     TRY.
         CASE operator.
           WHEN `+`.
@@ -1212,7 +1511,7 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
                                exponent = lv_right ).
         ENDCASE.
         result = zabaputil_cl_util_dmn_value=>number( lv_result ).
-      CATCH cx_sy_arithmetic_error INTO DATA(lx_arithmetic).
+      CATCH cx_sy_arithmetic_error INTO lx_arithmetic.
         add_message( code    = cs_code-arithmetic_error
                      element = mv_element
                      text    = lx_arithmetic->get_text( ) ).
@@ -1222,12 +1521,15 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD power.
+      DATA temp62 TYPE i.
+      DATA lv_count LIKE temp62.
 
     " an integral exponent by multiplication - exact in 34 digits; any
     " other through the power of the runtime
     IF frac( exponent ) = 0 AND abs( exponent ) <= 10000.
       result = 1.
-      DATA(lv_count) = CONV i( abs( exponent ) ).
+      temp62 = abs( exponent ).
+      lv_count = temp62.
       DO lv_count TIMES.
         result = result * base.
       ENDDO.
@@ -1242,7 +1544,17 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
 
   METHOD eval_call.
 
-    DATA(lv_count) = lines( t_argument ).
+    DATA lv_count TYPE i.
+        DATA lv_truth TYPE string.
+        FIELD-SYMBOLS <temp19> LIKE LINE OF t_argument.
+        DATA temp20 LIKE sy-tabix.
+          DATA lv_not TYPE abap_bool.
+          DATA temp12 TYPE xsdboolean.
+        DATA temp63 TYPE REF TO zabaputil_cl_util_dmn_value.
+          FIELD-SYMBOLS <temp21> LIKE LINE OF t_argument.
+          DATA temp22 LIKE sy-tabix.
+        DATA lo_first LIKE temp63.
+    lv_count = lines( t_argument ).
     CASE name.
       WHEN `not`.
         IF lv_count <> 1.
@@ -1252,16 +1564,33 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
           result = zabaputil_cl_util_dmn_value=>null( ).
           RETURN.
         ENDIF.
-        DATA(lv_truth) = truth( t_argument[ 1 ] ).
+        temp20 = sy-tabix.
+        READ TABLE t_argument INDEX 1 ASSIGNING <temp19>.
+        sy-tabix = temp20.
+        IF sy-subrc <> 0.
+          ASSERT 1 = 0.
+        ENDIF.
+        lv_truth = truth( <temp19> ).
         IF lv_truth = `null`.
           result = zabaputil_cl_util_dmn_value=>null( ).
         ELSE.
-          DATA(lv_not) = xsdbool( lv_truth = `false` ).
+          temp12 = boolc( lv_truth = `false` ).
+          lv_not = temp12.
           result = zabaputil_cl_util_dmn_value=>boolean( lv_not ).
         ENDIF.
       WHEN `date`.
-        DATA(lo_first) = COND #( WHEN lv_count = 1 THEN t_argument[ 1 ]
-                                 ELSE zabaputil_cl_util_dmn_value=>null( ) ).
+        IF lv_count = 1.
+          temp22 = sy-tabix.
+          READ TABLE t_argument INDEX 1 ASSIGNING <temp21>.
+          sy-tabix = temp22.
+          IF sy-subrc <> 0.
+            ASSERT 1 = 0.
+          ENDIF.
+          temp63 = <temp21>.
+        ELSE.
+          temp63 = zabaputil_cl_util_dmn_value=>null( ).
+        ENDIF.
+        lo_first = temp63.
         IF lo_first->kind = zabaputil_cl_util_dmn_value=>cs_kind-string.
           result = date_from_text( lo_first->value_string ).
         ELSEIF lo_first->kind = zabaputil_cl_util_dmn_value=>cs_kind-date.
@@ -1279,7 +1608,19 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
 
     " YYYY-MM-DD, a date of the calendar
     DATA lv_date TYPE d.
-    DATA(lv_text) = condense( text ).
+    DATA lv_text TYPE string.
+    DATA temp64 TYPE i.
+    DATA lv_year LIKE temp64.
+    DATA temp65 TYPE i.
+    DATA lv_month LIKE temp65.
+    DATA temp66 TYPE i.
+    DATA lv_day LIKE temp66.
+    DATA lv_leap TYPE abap_bool.
+    DATA temp13 TYPE xsdboolean.
+    DATA temp67 TYPE i.
+        DATA temp23 TYPE i.
+    DATA lv_days LIKE temp67.
+    lv_text = condense( text ).
     IF strlen( lv_text ) <> 10 OR lv_text+4(1) <> `-` OR lv_text+7(1) <> `-`
         OR lv_text(4) CN `0123456789` OR lv_text+5(2) CN `0123456789` OR lv_text+8(2) CN `0123456789`.
       add_message( code    = cs_code-type_error
@@ -1288,14 +1629,28 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
       result = zabaputil_cl_util_dmn_value=>null( ).
       RETURN.
     ENDIF.
-    DATA(lv_year) = CONV i( lv_text(4) ).
-    DATA(lv_month) = CONV i( lv_text+5(2) ).
-    DATA(lv_day) = CONV i( lv_text+8(2) ).
-    DATA(lv_leap) = xsdbool( ( lv_year MOD 4 = 0 AND lv_year MOD 100 <> 0 ) OR lv_year MOD 400 = 0 ).
-    DATA(lv_days) = SWITCH i( lv_month
-                              WHEN 2 THEN COND #( WHEN lv_leap = abap_true THEN 29 ELSE 28 )
-                              WHEN 4 OR 6 OR 9 OR 11 THEN 30
-                              ELSE 31 ).
+    temp64 = lv_text(4).
+    lv_year = temp64.
+    temp65 = lv_text+5(2).
+    lv_month = temp65.
+    temp66 = lv_text+8(2).
+    lv_day = temp66.
+    temp13 = boolc( ( lv_year MOD 4 = 0 AND lv_year MOD 100 <> 0 ) OR lv_year MOD 400 = 0 ).
+    lv_leap = temp13.
+    CASE lv_month.
+      WHEN 2.
+        IF lv_leap = abap_true.
+          temp23 = 29.
+        ELSE.
+          temp23 = 28.
+        ENDIF.
+        temp67 = temp23.
+      WHEN 4 OR 6 OR 9 OR 11.
+        temp67 = 30.
+      WHEN OTHERS.
+        temp67 = 31.
+    ENDCASE.
+    lv_days = temp67.
     IF lv_month < 1 OR lv_month > 12 OR lv_day < 1 OR lv_day > lv_days.
       add_message( code    = cs_code-type_error
                    element = mv_element
@@ -1310,15 +1665,57 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
 
   METHOD eval_test.
 
-    DATA(ls_node) = mt_node[ node ].
+    DATA ls_node LIKE LINE OF mt_node.
+    FIELD-SYMBOLS <temp24> LIKE LINE OF mt_node.
+    DATA temp25 LIKE sy-tabix.
+        DATA lo_inner TYPE REF TO zabaputil_cl_util_dmn_value.
+        FIELD-SYMBOLS <temp26> LIKE LINE OF ls_node-t_child.
+        DATA temp27 LIKE sy-tabix.
+          DATA lv_not TYPE abap_bool.
+          DATA temp14 TYPE xsdboolean.
+        DATA lv_null LIKE abap_false.
+        DATA lv_child LIKE LINE OF ls_node-t_child.
+          DATA lo_one TYPE REF TO zabaputil_cl_util_dmn_value.
+        DATA temp68 TYPE REF TO zabaputil_cl_util_dmn_value.
+        FIELD-SYMBOLS <temp69> LIKE LINE OF ls_node-t_child.
+        DATA temp70 LIKE sy-tabix.
+        DATA lv_open TYPE string.
+        DATA lv_close TYPE string.
+        DATA temp71 TYPE string.
+        DATA lo_low TYPE REF TO zabaputil_cl_util_dmn_value.
+        FIELD-SYMBOLS <temp1> LIKE LINE OF ls_node-t_child.
+        DATA temp2 LIKE sy-tabix.
+        DATA temp72 TYPE string.
+        DATA lo_high TYPE REF TO zabaputil_cl_util_dmn_value.
+        FIELD-SYMBOLS <temp3> LIKE LINE OF ls_node-t_child.
+        DATA temp4 LIKE sy-tabix.
+        DATA lo_value TYPE REF TO zabaputil_cl_util_dmn_value.
+        FIELD-SYMBOLS <temp28> LIKE LINE OF ls_node-t_child.
+        DATA temp29 LIKE sy-tabix.
+          DATA lo_item LIKE LINE OF lo_value->t_item.
+            DATA lo_same TYPE REF TO zabaputil_cl_util_dmn_value.
+    temp25 = sy-tabix.
+    READ TABLE mt_node INDEX node ASSIGNING <temp24>.
+    sy-tabix = temp25.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    ls_node = <temp24>.
     CASE ls_node-kind.
 
       WHEN `test_not`.
-        DATA(lo_inner) = eval_test( node  = ls_node-t_child[ 1 ]
+        temp27 = sy-tabix.
+        READ TABLE ls_node-t_child INDEX 1 ASSIGNING <temp26>.
+        sy-tabix = temp27.
+        IF sy-subrc <> 0.
+          ASSERT 1 = 0.
+        ENDIF.
+        lo_inner = eval_test( node  = <temp26>
                                     input = input
                                     scope = scope ).
         IF lo_inner->kind = zabaputil_cl_util_dmn_value=>cs_kind-boolean.
-          DATA(lv_not) = xsdbool( lo_inner->value_boolean = abap_false ).
+          temp14 = boolc( lo_inner->value_boolean = abap_false ).
+          lv_not = temp14.
           result = zabaputil_cl_util_dmn_value=>boolean( lv_not ).
         ELSE.
           result = lo_inner.
@@ -1326,9 +1723,9 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
 
       WHEN `tests`.
         " true when one test is true; null when none is and one is null
-        DATA(lv_null) = abap_false.
-        LOOP AT ls_node-t_child INTO DATA(lv_child).
-          DATA(lo_one) = eval_test( node  = lv_child
+        lv_null = abap_false.
+        LOOP AT ls_node-t_child INTO lv_child.
+          lo_one = eval_test( node  = lv_child
                                     input = input
                                     scope = scope ).
           IF lo_one->kind = zabaputil_cl_util_dmn_value=>cs_kind-boolean AND lo_one->value_boolean = abap_true.
@@ -1338,27 +1735,59 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
             lv_null = abap_true.
           ENDIF.
         ENDLOOP.
-        result = COND #( WHEN lv_null = abap_true THEN zabaputil_cl_util_dmn_value=>null( )
-                         ELSE zabaputil_cl_util_dmn_value=>boolean( abap_false ) ).
+        IF lv_null = abap_true.
+          temp68 = zabaputil_cl_util_dmn_value=>null( ).
+        ELSE.
+          temp68 = zabaputil_cl_util_dmn_value=>boolean( abap_false ).
+        ENDIF.
+        result = temp68.
 
       WHEN `test_compare`.
+        temp70 = sy-tabix.
+        READ TABLE ls_node-t_child INDEX 1 ASSIGNING <temp69>.
+        sy-tabix = temp70.
+        IF sy-subrc <> 0.
+          ASSERT 1 = 0.
+        ENDIF.
         result = eval_binary( operator = ls_node-text
                               left     = input
-                              right    = eval( node  = ls_node-t_child[ 1 ]
+                              right    = eval( node  = <temp69>
                                                scope = scope ) ).
 
       WHEN `test_interval`.
-        DATA(lv_open) = substring( val = ls_node-text
+        lv_open = substring( val = ls_node-text
                                    len = 1 ).
-        DATA(lv_close) = substring( val = ls_node-text
+        lv_close = substring( val = ls_node-text
                                     off = 1 ).
-        DATA(lo_low) = eval_binary( operator = COND #( WHEN lv_open = `[` THEN `>=` ELSE `>` )
+        IF lv_open = `[`.
+          temp71 = `>=`.
+        ELSE.
+          temp71 = `>`.
+        ENDIF.
+        temp2 = sy-tabix.
+        READ TABLE ls_node-t_child INDEX 1 ASSIGNING <temp1>.
+        sy-tabix = temp2.
+        IF sy-subrc <> 0.
+          ASSERT 1 = 0.
+        ENDIF.
+        lo_low = eval_binary( operator = temp71
                                     left     = input
-                                    right    = eval( node  = ls_node-t_child[ 1 ]
+                                    right    = eval( node  = <temp1>
                                                      scope = scope ) ).
-        DATA(lo_high) = eval_binary( operator = COND #( WHEN lv_close = `]` THEN `<=` ELSE `<` )
+        IF lv_close = `]`.
+          temp72 = `<=`.
+        ELSE.
+          temp72 = `<`.
+        ENDIF.
+        temp4 = sy-tabix.
+        READ TABLE ls_node-t_child INDEX 2 ASSIGNING <temp3>.
+        sy-tabix = temp4.
+        IF sy-subrc <> 0.
+          ASSERT 1 = 0.
+        ENDIF.
+        lo_high = eval_binary( operator = temp72
                                      left     = input
-                                     right    = eval( node  = ls_node-t_child[ 2 ]
+                                     right    = eval( node  = <temp3>
                                                       scope = scope ) ).
         IF truth( lo_low ) = `false` OR truth( lo_high ) = `false`.
           result = zabaputil_cl_util_dmn_value=>boolean( abap_false ).
@@ -1369,7 +1798,13 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
         ENDIF.
 
       WHEN `test_equal`.
-        DATA(lo_value) = eval( node  = ls_node-t_child[ 1 ]
+        temp29 = sy-tabix.
+        READ TABLE ls_node-t_child INDEX 1 ASSIGNING <temp28>.
+        sy-tabix = temp29.
+        IF sy-subrc <> 0.
+          ASSERT 1 = 0.
+        ENDIF.
+        lo_value = eval( node  = <temp28>
                                scope = scope ).
         " an expression that is true for the input (? > 5) matches it
         IF lo_value->kind = zabaputil_cl_util_dmn_value=>cs_kind-boolean
@@ -1380,8 +1815,8 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
         " an expression that gives a list: the input is one of its items
         IF lo_value->kind = zabaputil_cl_util_dmn_value=>cs_kind-list
             AND input->kind <> zabaputil_cl_util_dmn_value=>cs_kind-list.
-          LOOP AT lo_value->t_item INTO DATA(lo_item).
-            DATA(lo_same) = input->equals( lo_item ).
+          LOOP AT lo_value->t_item INTO lo_item.
+            lo_same = input->equals( lo_item ).
             IF lo_same->kind = zabaputil_cl_util_dmn_value=>cs_kind-boolean AND lo_same->value_boolean = abap_true.
               result = lo_same.
               RETURN.

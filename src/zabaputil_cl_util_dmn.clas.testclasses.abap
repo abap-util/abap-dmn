@@ -71,13 +71,18 @@ CLASS ltcl_dmn IMPLEMENTATION.
 
   METHOD readme.
 
-    DATA(lo_dmn) = zabaputil_cl_util_dmn=>load( model( ) ).
-
-    DATA(ls_result) = lo_dmn->evaluate( decision = `Discount`
-                                        input    = VALUE ty_s_order( customer     = `Business`
-                                                                     order_amount = `1500.00` ) ).
-
+    DATA lo_dmn TYPE REF TO zabaputil_cl_util_dmn.
+    DATA temp1 TYPE ty_s_order.
+    DATA ls_result TYPE zabaputil_cl_util_dmn=>ty_s_result.
     DATA lv_discount TYPE p LENGTH 5 DECIMALS 2.
+    lo_dmn = zabaputil_cl_util_dmn=>load( model( ) ).
+
+    CLEAR temp1.
+    temp1-customer = `Business`.
+    temp1-order_amount = `1500.00`.
+    ls_result = lo_dmn->evaluate( decision = `Discount`
+                                        input    = temp1 ).
+
     ls_result-value->to_abap( CHANGING data = lv_discount ).
     cl_abap_unit_assert=>assert_equals( exp = `0.10`
                                         act = lv_discount ).
@@ -87,12 +92,22 @@ CLASS ltcl_dmn IMPLEMENTATION.
 
   METHOD pairs.
 
-    DATA(lo_dmn) = zabaputil_cl_util_dmn=>load( model( ) ).
+    DATA lo_dmn TYPE REF TO zabaputil_cl_util_dmn.
+    DATA temp2 TYPE zabaputil_cl_util_dmn=>ty_t_pair.
+    DATA temp3 LIKE LINE OF temp2.
+    DATA ls_result TYPE zabaputil_cl_util_dmn=>ty_s_result.
+    lo_dmn = zabaputil_cl_util_dmn=>load( model( ) ).
 
-    DATA(ls_result) = lo_dmn->evaluate_pairs(
+    CLEAR temp2.
+    temp3-name = `Customer`.
+    temp3-value = `"Business"`.
+    INSERT temp3 INTO TABLE temp2.
+    temp3-name = `Order Amount`.
+    temp3-value = `999.99`.
+    INSERT temp3 INTO TABLE temp2.
+    ls_result = lo_dmn->evaluate_pairs(
       decision = `Discount`
-      t_pair   = VALUE #( ( name = `Customer`     value = `"Business"` )
-                          ( name = `Order Amount` value = `999.99` ) ) ).
+      t_pair   = temp2 ).
 
     cl_abap_unit_assert=>assert_equals( exp = `0.05`
                                         act = ls_result-value->to_string( ) ).
@@ -101,12 +116,22 @@ CLASS ltcl_dmn IMPLEMENTATION.
 
   METHOD values.
 
-    DATA(lo_dmn) = zabaputil_cl_util_dmn=>load( model( ) ).
+    DATA lo_dmn TYPE REF TO zabaputil_cl_util_dmn.
+    DATA temp4 TYPE zabaputil_cl_util_dmn_value=>ty_t_entry.
+    DATA temp5 LIKE LINE OF temp4.
+    DATA ls_result TYPE zabaputil_cl_util_dmn=>ty_s_result.
+    lo_dmn = zabaputil_cl_util_dmn=>load( model( ) ).
 
-    DATA(ls_result) = lo_dmn->evaluate_values(
+    CLEAR temp4.
+    temp5-name = `customer`.
+    temp5-value = zabaputil_cl_util_dmn_value=>string( `Private` ).
+    INSERT temp5 INTO TABLE temp4.
+    temp5-name = `ORDER_AMOUNT`.
+    temp5-value = zabaputil_cl_util_dmn_value=>number( 50 ).
+    INSERT temp5 INTO TABLE temp4.
+    ls_result = lo_dmn->evaluate_values(
       decision = `Discount`
-      t_value  = VALUE #( ( name = `customer` value = zabaputil_cl_util_dmn_value=>string( `Private` ) )
-                          ( name = `ORDER_AMOUNT` value = zabaputil_cl_util_dmn_value=>number( 50 ) ) ) ).
+      t_value  = temp4 ).
 
     cl_abap_unit_assert=>assert_equals( exp = `0`
                                         act = ls_result-value->to_string( ) ).
@@ -115,43 +140,75 @@ CLASS ltcl_dmn IMPLEMENTATION.
 
   METHOD chain.
 
-    DATA(lo_dmn) = zabaputil_cl_util_dmn=>load( model( ) ).
+    DATA lo_dmn TYPE REF TO zabaputil_cl_util_dmn.
+    DATA temp6 TYPE ty_s_order.
+    DATA ls_result TYPE zabaputil_cl_util_dmn=>ty_s_result.
+    FIELD-SYMBOLS <temp7> LIKE LINE OF ls_result-t_decision.
+    DATA temp8 LIKE sy-tabix.
+    lo_dmn = zabaputil_cl_util_dmn=>load( model( ) ).
 
-    DATA(ls_result) = lo_dmn->evaluate( decision = `Net Amount`
-                                        input    = VALUE ty_s_order( customer     = `Business`
-                                                                     order_amount = `2000` ) ).
+    CLEAR temp6.
+    temp6-customer = `Business`.
+    temp6-order_amount = `2000`.
+    ls_result = lo_dmn->evaluate( decision = `Net Amount`
+                                        input    = temp6 ).
 
     cl_abap_unit_assert=>assert_equals( exp = `1800`
                                         act = ls_result-value->to_string( ) ).
     cl_abap_unit_assert=>assert_equals( exp = 2
                                         act = lines( ls_result-t_decision ) ).
+    temp8 = sy-tabix.
+    READ TABLE ls_result-t_decision INDEX 1 ASSIGNING <temp7>.
+    sy-tabix = temp8.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `Discount`
-                                        act = ls_result-t_decision[ 1 ]-name ).
+                                        act = <temp7>-name ).
 
   ENDMETHOD.
 
   METHOD messages.
 
-    DATA(lo_dmn) = zabaputil_cl_util_dmn=>load( model( ) ).
+    DATA lo_dmn TYPE REF TO zabaputil_cl_util_dmn.
+    DATA temp9 TYPE zabaputil_cl_util_dmn=>ty_t_pair.
+    DATA temp10 LIKE LINE OF temp9.
+    DATA ls_result TYPE zabaputil_cl_util_dmn=>ty_s_result.
+    FIELD-SYMBOLS <temp11> LIKE LINE OF ls_result-t_message.
+    DATA temp12 LIKE sy-tabix.
+    lo_dmn = zabaputil_cl_util_dmn=>load( model( ) ).
 
     " no rule for a customer that is neither: null, without a message;
     " a pair that is no FEEL: null and a message
-    DATA(ls_result) = lo_dmn->evaluate_pairs(
+    CLEAR temp9.
+    temp10-name = `Customer`.
+    temp10-value = `Example AG`.
+    INSERT temp10 INTO TABLE temp9.
+    temp10-name = `Order Amount`.
+    temp10-value = `100`.
+    INSERT temp10 INTO TABLE temp9.
+    ls_result = lo_dmn->evaluate_pairs(
       decision = `Discount`
-      t_pair   = VALUE #( ( name = `Customer`     value = `Example AG` )
-                          ( name = `Order Amount` value = `100` ) ) ).
+      t_pair   = temp9 ).
 
     cl_abap_unit_assert=>assert_true( ls_result-value->is_null( ) ).
     cl_abap_unit_assert=>assert_equals( exp = 1
                                         act = lines( ls_result-t_message ) ).
+    temp12 = sy-tabix.
+    READ TABLE ls_result-t_message INDEX 1 ASSIGNING <temp11>.
+    sy-tabix = temp12.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `Customer`
-                                        act = ls_result-t_message[ 1 ]-element ).
+                                        act = <temp11>-element ).
 
   ENDMETHOD.
 
   METHOD no_input.
 
-    DATA(ls_result) = zabaputil_cl_util_dmn=>load( model( ) )->evaluate( `Discount` ).
+    DATA ls_result TYPE zabaputil_cl_util_dmn=>ty_s_result.
+    ls_result = zabaputil_cl_util_dmn=>load( model( ) )->evaluate( `Discount` ).
     cl_abap_unit_assert=>assert_true( ls_result-value->is_null( ) ).
 
   ENDMETHOD.

@@ -84,8 +84,10 @@ CLASS zabaputil_cl_util_dmn_data IMPLEMENTATION.
 
   METHOD name_of.
 
-    DATA(lv_component) = normalize( component ).
-    LOOP AT t_name INTO DATA(lv_name).
+    DATA lv_component TYPE string.
+    DATA lv_name LIKE LINE OF t_name.
+    lv_component = normalize( component ).
+    LOOP AT t_name INTO lv_name.
       IF normalize( lv_name ) = lv_component.
         result = lv_name.
         RETURN.
@@ -103,28 +105,38 @@ CLASS zabaputil_cl_util_dmn_data IMPLEMENTATION.
     FIELD-SYMBOLS <table>     TYPE ANY TABLE.
     FIELD-SYMBOLS <component> TYPE any.
 
-    DATA(lv_kind) = zabaputil_cl_util_dmn_context=>rtti_get_type_kind( data ).
+    DATA lv_kind TYPE string.
+        DATA temp10 TYPE abap_component_tab.
+        DATA ls_component LIKE LINE OF temp10.
+          DATA temp11 TYPE zabaputil_cl_util_dmn_value=>ty_s_entry.
+        FIELD-SYMBOLS <line> TYPE ANY.
+        FIELD-SYMBOLS <reference> TYPE REF TO data.
+          FIELD-SYMBOLS <target> TYPE data.
+        DATA temp12 TYPE decfloat34.
+          DATA temp13 TYPE string.
+    lv_kind = zabaputil_cl_util_dmn_context=>rtti_get_type_kind( data ).
 
     CASE lv_kind.
 
       WHEN `u` OR `v`.
         " a structure: a context
-        LOOP AT zabaputil_cl_util_dmn_context=>rtti_get_t_attri_by_any( data ) INTO DATA(ls_component).
+        temp10 = zabaputil_cl_util_dmn_context=>rtti_get_t_attri_by_any( data ).
+        LOOP AT temp10 INTO ls_component.
           ASSIGN COMPONENT ls_component-name OF STRUCTURE data TO <component>.
           IF sy-subrc <> 0.
             CONTINUE.
           ENDIF.
-          INSERT VALUE #( name  = name_of( component = ls_component-name
-                                           t_name    = t_name )
-                          value = from_abap( data   = <component>
-                                             t_name = t_name ) ) INTO TABLE lt_entry.
+          CLEAR temp11.
+          temp11-name = name_of( component = ls_component-name t_name = t_name ).
+          temp11-value = from_abap( data = <component> t_name = t_name ).
+          INSERT temp11 INTO TABLE lt_entry.
         ENDLOOP.
         result = zabaputil_cl_util_dmn_value=>context( lt_entry ).
 
       WHEN `h`.
         " a table: a list
         ASSIGN data TO <table>.
-        LOOP AT <table> ASSIGNING FIELD-SYMBOL(<line>).
+        LOOP AT <table> ASSIGNING <line>.
           INSERT from_abap( data   = <line>
                             t_name = t_name ) INTO TABLE lt_item.
         ENDLOOP.
@@ -132,10 +144,9 @@ CLASS zabaputil_cl_util_dmn_data IMPLEMENTATION.
 
       WHEN `l`.
         " a data reference: what it points to
-        FIELD-SYMBOLS <reference> TYPE REF TO data.
         ASSIGN data TO <reference>.
         IF <reference> IS BOUND.
-          ASSIGN <reference>->* TO FIELD-SYMBOL(<target>).
+          ASSIGN <reference>->* TO <target>.
           result = from_abap( data   = <target>
                               t_name = t_name ).
         ELSE.
@@ -150,7 +161,8 @@ CLASS zabaputil_cl_util_dmn_data IMPLEMENTATION.
         ENDIF.
 
       WHEN `I` OR `P` OR `F` OR `a` OR `e` OR `8` OR `b` OR `s`.
-        result = zabaputil_cl_util_dmn_value=>number( CONV decfloat34( data ) ).
+        temp12 = data.
+        result = zabaputil_cl_util_dmn_value=>number( temp12 ).
 
       WHEN `C` OR `g` OR `N`.
         IF zabaputil_cl_util_dmn_context=>rtti_check_boolean( data ) = abap_true.
@@ -161,7 +173,8 @@ CLASS zabaputil_cl_util_dmn_data IMPLEMENTATION.
             result = zabaputil_cl_util_dmn_value=>boolean( abap_true ).
           ENDIF.
         ELSE.
-          result = zabaputil_cl_util_dmn_value=>string( CONV string( data ) ).
+          temp13 = data.
+          result = zabaputil_cl_util_dmn_value=>string( temp13 ).
         ENDIF.
 
       WHEN OTHERS.
@@ -176,13 +189,21 @@ CLASS zabaputil_cl_util_dmn_data IMPLEMENTATION.
     FIELD-SYMBOLS <table>     TYPE ANY TABLE.
     FIELD-SYMBOLS <component> TYPE any.
     FIELD-SYMBOLS <line>      TYPE any.
+    DATA lv_kind TYPE string.
+            DATA temp14 TYPE abap_component_tab.
+            DATA ls_component LIKE LINE OF temp14.
+              DATA lv_component TYPE string.
+              DATA ls_entry LIKE LINE OF value->t_entry.
+            DATA lo_item LIKE LINE OF value->t_item.
+              DATA temp15 TYPE string.
+              DATA lv_date LIKE value->value_date.
 
     CLEAR data.
     IF value IS NOT BOUND OR value->is_null( ) = abap_true.
       RETURN.
     ENDIF.
 
-    DATA(lv_kind) = zabaputil_cl_util_dmn_context=>rtti_get_type_kind( data ).
+    lv_kind = zabaputil_cl_util_dmn_context=>rtti_get_type_kind( data ).
 
     TRY.
         CASE value->kind.
@@ -191,13 +212,14 @@ CLASS zabaputil_cl_util_dmn_data IMPLEMENTATION.
             IF lv_kind <> `u` AND lv_kind <> `v`.
               RETURN.
             ENDIF.
-            LOOP AT zabaputil_cl_util_dmn_context=>rtti_get_t_attri_by_any( data ) INTO DATA(ls_component).
+            temp14 = zabaputil_cl_util_dmn_context=>rtti_get_t_attri_by_any( data ).
+            LOOP AT temp14 INTO ls_component.
               ASSIGN COMPONENT ls_component-name OF STRUCTURE data TO <component>.
               IF sy-subrc <> 0.
                 CONTINUE.
               ENDIF.
-              DATA(lv_component) = normalize( ls_component-name ).
-              LOOP AT value->t_entry INTO DATA(ls_entry).
+              lv_component = normalize( ls_component-name ).
+              LOOP AT value->t_entry INTO ls_entry.
                 IF normalize( ls_entry-name ) = lv_component.
                   to_abap( EXPORTING value = ls_entry-value
                            CHANGING  data  = <component> ).
@@ -211,7 +233,7 @@ CLASS zabaputil_cl_util_dmn_data IMPLEMENTATION.
               RETURN.
             ENDIF.
             ASSIGN data TO <table>.
-            LOOP AT value->t_item INTO DATA(lo_item).
+            LOOP AT value->t_item INTO lo_item.
               INSERT INITIAL LINE INTO TABLE <table> ASSIGNING <line>.
               to_abap( EXPORTING value = lo_item
                        CHANGING  data  = <line> ).
@@ -231,14 +253,19 @@ CLASS zabaputil_cl_util_dmn_data IMPLEMENTATION.
             IF zabaputil_cl_util_dmn_context=>rtti_check_boolean( data ) = abap_true.
               data = value->value_boolean.
             ELSE.
-              data = COND string( WHEN value->value_boolean = abap_true THEN `true` ELSE `false` ).
+              IF value->value_boolean = abap_true.
+                temp15 = `true`.
+              ELSE.
+                temp15 = `false`.
+              ENDIF.
+              data = temp15.
             ENDIF.
 
           WHEN zabaputil_cl_util_dmn_value=>cs_kind-date.
             IF lv_kind = `D`.
               data = value->value_date.
             ELSE.
-              DATA(lv_date) = value->value_date.
+              lv_date = value->value_date.
               data = |{ lv_date(4) }-{ lv_date+4(2) }-{ lv_date+6(2) }|.
             ENDIF.
 

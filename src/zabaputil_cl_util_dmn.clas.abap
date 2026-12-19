@@ -21,7 +21,7 @@ CLASS zabaputil_cl_util_dmn DEFINITION
         name  TYPE string,
         value TYPE string,
       END OF ty_s_pair.
-    TYPES ty_t_pair TYPE STANDARD TABLE OF ty_s_pair WITH EMPTY KEY.
+    TYPES ty_t_pair TYPE STANDARD TABLE OF ty_s_pair WITH DEFAULT KEY.
 
     "! The result of an evaluation
     TYPES:
@@ -110,7 +110,7 @@ CLASS zabaputil_cl_util_dmn IMPLEMENTATION.
 
   METHOD load.
 
-    result = NEW #( ).
+    CREATE OBJECT result.
     result->ms_model = zabaputil_cl_util_dmn_parse=>parse( xml ).
 
   ENDMETHOD.
@@ -123,10 +123,12 @@ CLASS zabaputil_cl_util_dmn IMPLEMENTATION.
 
   METHOD names.
 
-    LOOP AT ms_model-t_input_data INTO DATA(ls_input).
+    DATA ls_input LIKE LINE OF ms_model-t_input_data.
+    DATA ls_item LIKE LINE OF ms_model-t_item_definition.
+    LOOP AT ms_model-t_input_data INTO ls_input.
       INSERT ls_input-name INTO TABLE result.
     ENDLOOP.
-    LOOP AT ms_model-t_item_definition INTO DATA(ls_item).
+    LOOP AT ms_model-t_item_definition INTO ls_item.
       INSERT ls_item-name INTO TABLE result.
     ENDLOOP.
 
@@ -135,15 +137,18 @@ CLASS zabaputil_cl_util_dmn IMPLEMENTATION.
   METHOD evaluate.
 
     DATA lt_value TYPE zabaputil_cl_util_dmn_value=>ty_t_entry.
+      DATA lo_input TYPE REF TO zabaputil_cl_util_dmn_value.
+    DATA temp13 TYPE REF TO zabaputil_cl_util_dmn_feel.
 
     IF input IS SUPPLIED.
-      DATA(lo_input) = zabaputil_cl_util_dmn_data=>from_abap( data   = input
+      lo_input = zabaputil_cl_util_dmn_data=>from_abap( data   = input
                                                               t_name = names( ) ).
       lt_value = lo_input->t_entry.
     ENDIF.
+    CREATE OBJECT temp13 TYPE zabaputil_cl_util_dmn_feel.
     result = run( decision = decision
                   t_value  = lt_value
-                  feel     = NEW zabaputil_cl_util_dmn_feel( ) ).
+                  feel     = temp13 ).
 
   ENDMETHOD.
 
@@ -151,11 +156,15 @@ CLASS zabaputil_cl_util_dmn IMPLEMENTATION.
 
     DATA lt_value TYPE zabaputil_cl_util_dmn_value=>ty_t_entry.
 
-    DATA(lo_feel) = NEW zabaputil_cl_util_dmn_feel( ).
-    LOOP AT t_pair INTO DATA(ls_pair).
-      INSERT VALUE #( name  = ls_pair-name
-                      value = lo_feel->evaluate( expression = ls_pair-value
-                                                 element    = ls_pair-name ) ) INTO TABLE lt_value.
+    DATA lo_feel TYPE REF TO zabaputil_cl_util_dmn_feel.
+    DATA ls_pair LIKE LINE OF t_pair.
+      DATA temp14 TYPE zabaputil_cl_util_dmn_value=>ty_s_entry.
+    CREATE OBJECT lo_feel TYPE zabaputil_cl_util_dmn_feel.
+    LOOP AT t_pair INTO ls_pair.
+      CLEAR temp14.
+      temp14-name = ls_pair-name.
+      temp14-value = lo_feel->evaluate( expression = ls_pair-value element = ls_pair-name ).
+      INSERT temp14 INTO TABLE lt_value.
     ENDLOOP.
     result = run( decision = decision
                   t_value  = lt_value
@@ -165,9 +174,11 @@ CLASS zabaputil_cl_util_dmn IMPLEMENTATION.
 
   METHOD evaluate_values.
 
+    DATA temp15 TYPE REF TO zabaputil_cl_util_dmn_feel.
+    CREATE OBJECT temp15 TYPE zabaputil_cl_util_dmn_feel.
     result = run( decision = decision
                   t_value  = t_value
-                  feel     = NEW zabaputil_cl_util_dmn_feel( ) ).
+                  feel     = temp15 ).
 
   ENDMETHOD.
 
@@ -176,27 +187,36 @@ CLASS zabaputil_cl_util_dmn IMPLEMENTATION.
     DATA lt_entry TYPE zabaputil_cl_util_dmn_value=>ty_t_entry.
 
     " each input under the name of the input data it matches
-    LOOP AT t_value INTO DATA(ls_value).
-      DATA(lv_name) = ls_value-name.
-      DATA(lv_normal) = zabaputil_cl_util_dmn_data=>normalize( lv_name ).
-      LOOP AT ms_model-t_input_data INTO DATA(ls_input).
+    DATA ls_value LIKE LINE OF t_value.
+      DATA lv_name LIKE ls_value-name.
+      DATA lv_normal TYPE string.
+      DATA ls_input LIKE LINE OF ms_model-t_input_data.
+      DATA temp16 TYPE zabaputil_cl_util_dmn_value=>ty_s_entry.
+    DATA temp17 LIKE sy-subrc.
+    DATA lo_graph TYPE REF TO zabaputil_cl_util_dmn_graph.
+    LOOP AT t_value INTO ls_value.
+      lv_name = ls_value-name.
+      lv_normal = zabaputil_cl_util_dmn_data=>normalize( lv_name ).
+      LOOP AT ms_model-t_input_data INTO ls_input.
         IF zabaputil_cl_util_dmn_data=>normalize( ls_input-name ) = lv_normal.
           lv_name = ls_input-name.
           EXIT.
         ENDIF.
       ENDLOOP.
-      INSERT VALUE #( name  = lv_name
-                      value = ls_value-value ) INTO TABLE lt_entry.
+      CLEAR temp16.
+      temp16-name = lv_name.
+      temp16-value = ls_value-value.
+      INSERT temp16 INTO TABLE lt_entry.
     ENDLOOP.
 
-    IF line_exists( ms_model-t_skipped[ table_line = `import` ] ).
+    READ TABLE ms_model-t_skipped WITH KEY table_line = `import` TRANSPORTING NO FIELDS.
+    temp17 = sy-subrc.
+    IF temp17 = 0.
       feel->add_message( code = zabaputil_cl_util_dmn_feel=>cs_code-unsupported
                          text = |the model imports other models - imports are not supported yet| ).
     ENDIF.
 
-    DATA(lo_graph) = NEW zabaputil_cl_util_dmn_graph( model = ms_model
-                                                      input = zabaputil_cl_util_dmn_value=>context( lt_entry )
-                                                      feel  = feel ).
+    CREATE OBJECT lo_graph TYPE zabaputil_cl_util_dmn_graph EXPORTING model = ms_model input = zabaputil_cl_util_dmn_value=>context( lt_entry ) feel = feel.
     result-value      = lo_graph->evaluate( decision ).
     result-t_decision = lo_graph->t_result.
     result-t_message  = feel->t_message.

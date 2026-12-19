@@ -51,8 +51,8 @@ CLASS zabaputil_cl_util_dmn_parse DEFINITION
         "! the index of the node that closes an element; for a value its own
         close       TYPE i,
       END OF ty_s_node.
-    TYPES ty_t_node TYPE STANDARD TABLE OF ty_s_node WITH EMPTY KEY.
-    TYPES ty_t_index TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+    TYPES ty_t_node TYPE STANDARD TABLE OF ty_s_node WITH DEFAULT KEY.
+    TYPES ty_t_index TYPE STANDARD TABLE OF i WITH DEFAULT KEY.
 
     DATA mt_node TYPE ty_t_node.
 
@@ -137,18 +137,44 @@ CLASS zabaputil_cl_util_dmn_parse IMPLEMENTATION.
 
   METHOD parse.
 
-    DATA(lo_parse) = NEW zabaputil_cl_util_dmn_parse( ).
+    DATA lo_parse TYPE REF TO zabaputil_cl_util_dmn_parse.
+    DATA lv_root TYPE i.
+    DATA temp25 LIKE sy-subrc.
+    DATA temp27 LIKE sy-subrc.
+    DATA temp28 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp25> LIKE LINE OF lo_parse->mt_node.
+    DATA temp26 LIKE sy-tabix.
+    DATA lv_version TYPE string.
+    CREATE OBJECT lo_parse TYPE zabaputil_cl_util_dmn_parse.
     lo_parse->read( xml ).
 
     " the root: the first element
-    DATA(lv_root) = line_index( lo_parse->mt_node[ kind = zabaputil_cl_util_dmn_context=>cs_xml_node-open ] ).
-    IF lv_root = 0 OR lo_parse->mt_node[ lv_root ]-name <> `definitions`.
+    temp27 = sy-subrc.
+    temp28 = sy-tabix.
+    READ TABLE lo_parse->mt_node WITH KEY kind = zabaputil_cl_util_dmn_context=>cs_xml_node-open TRANSPORTING NO FIELDS.
+    IF sy-subrc = 0.
+      temp25 = sy-tabix.
+    ELSE.
+      temp25 = 0.
+    ENDIF.
+    sy-subrc = temp27.
+    sy-tabix = temp28.
+    lv_root = temp25.
+    IF NOT ( lv_root = 0 ).
+      temp26 = sy-tabix.
+      READ TABLE lo_parse->mt_node INDEX lv_root ASSIGNING <temp25>.
+      sy-tabix = temp26.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+    ENDIF.
+    IF lv_root = 0 OR <temp25>-name <> `definitions`.
       RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error
         EXPORTING
           val = `DMN_NO_MODEL - the root element of the file is not definitions`.
     ENDIF.
 
-    DATA(lv_version) = version( xml ).
+    lv_version = version( xml ).
     IF lv_version IS INITIAL.
       RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error
         EXPORTING
@@ -180,7 +206,15 @@ CLASS zabaputil_cl_util_dmn_parse IMPLEMENTATION.
     DATA ls_node  TYPE ty_s_node.
     DATA lt_open  TYPE ty_t_index.
 
-    DATA(lo_reader) = zabaputil_cl_util_dmn_context=>xml_reader_create(
+    DATA lo_reader TYPE REF TO object.
+          DATA lv_open LIKE LINE OF lt_open.
+          FIELD-SYMBOLS <temp30> LIKE LINE OF lt_open.
+          DATA temp31 LIKE sy-tabix.
+          FIELD-SYMBOLS <temp27> LIKE LINE OF mt_node.
+          DATA temp28 LIKE sy-tabix.
+          FIELD-SYMBOLS <temp29> LIKE LINE OF mt_node.
+          DATA temp30 LIKE sy-tabix.
+    lo_reader = zabaputil_cl_util_dmn_context=>xml_reader_create(
                           zabaputil_cl_util_dmn_context=>conv_get_xstring_by_string( xml ) ).
     DO.
       CLEAR ls_node.
@@ -197,10 +231,28 @@ CLASS zabaputil_cl_util_dmn_parse IMPLEMENTATION.
           INSERT lines( mt_node ) INTO TABLE lt_open.
         WHEN zabaputil_cl_util_dmn_context=>cs_xml_node-close.
           INSERT ls_node INTO TABLE mt_node.
-          DATA(lv_open) = lt_open[ lines( lt_open ) ].
+          temp31 = sy-tabix.
+          READ TABLE lt_open INDEX lines( lt_open ) ASSIGNING <temp30>.
+          sy-tabix = temp31.
+          IF sy-subrc <> 0.
+            ASSERT 1 = 0.
+          ENDIF.
+          lv_open = <temp30>.
           DELETE lt_open INDEX lines( lt_open ).
-          mt_node[ lv_open ]-close = lines( mt_node ).
-          mt_node[ lines( mt_node ) ]-close = lines( mt_node ).
+          temp28 = sy-tabix.
+          READ TABLE mt_node INDEX lv_open ASSIGNING <temp27>.
+          sy-tabix = temp28.
+          IF sy-subrc <> 0.
+            ASSERT 1 = 0.
+          ENDIF.
+          <temp27>-close = lines( mt_node ).
+          temp30 = sy-tabix.
+          READ TABLE mt_node INDEX lines( mt_node ) ASSIGNING <temp29>.
+          sy-tabix = temp30.
+          IF sy-subrc <> 0.
+            ASSERT 1 = 0.
+          ENDIF.
+          <temp29>-close = lines( mt_node ).
         WHEN OTHERS.
           ls_node-close = lines( mt_node ) + 1.
           INSERT ls_node INTO TABLE mt_node.
@@ -211,22 +263,66 @@ CLASS zabaputil_cl_util_dmn_parse IMPLEMENTATION.
 
   METHOD children.
 
-    DATA(lv_index) = index + 1.
-    DATA(lv_close) = mt_node[ index ]-close.
+    DATA lv_index TYPE i.
+    DATA lv_close TYPE zabaputil_cl_util_dmn_parse=>ty_s_node-close.
+    FIELD-SYMBOLS <temp32> LIKE LINE OF mt_node.
+    DATA temp33 LIKE sy-tabix.
+      FIELD-SYMBOLS <temp31> LIKE LINE OF mt_node.
+      DATA temp32 LIKE sy-tabix.
+      FIELD-SYMBOLS <temp33> LIKE LINE OF mt_node.
+      DATA temp34 LIKE sy-tabix.
+    lv_index = index + 1.
+    temp33 = sy-tabix.
+    READ TABLE mt_node INDEX index ASSIGNING <temp32>.
+    sy-tabix = temp33.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    lv_close = <temp32>-close.
     WHILE lv_index < lv_close.
-      IF mt_node[ lv_index ]-kind = zabaputil_cl_util_dmn_context=>cs_xml_node-open.
+      temp32 = sy-tabix.
+      READ TABLE mt_node INDEX lv_index ASSIGNING <temp31>.
+      sy-tabix = temp32.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      IF <temp31>-kind = zabaputil_cl_util_dmn_context=>cs_xml_node-open.
         INSERT lv_index INTO TABLE result.
       ENDIF.
-      lv_index = mt_node[ lv_index ]-close + 1.
+      temp34 = sy-tabix.
+      READ TABLE mt_node INDEX lv_index ASSIGNING <temp33>.
+      sy-tabix = temp34.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      lv_index = <temp33>-close + 1.
     ENDWHILE.
 
   ENDMETHOD.
 
   METHOD attribute.
 
-    LOOP AT mt_node[ index ]-t_attribute INTO DATA(ls_attribute).
+    FIELD-SYMBOLS <temp34> LIKE LINE OF mt_node.
+    DATA temp35 LIKE sy-tabix.
+    DATA ls_attribute LIKE LINE OF <temp34>-t_attribute.
+    FIELD-SYMBOLS <temp36> LIKE LINE OF mt_node.
+    DATA temp37 LIKE sy-tabix.
+      DATA lv_name LIKE ls_attribute-name.
+    temp35 = sy-tabix.
+    READ TABLE mt_node INDEX index ASSIGNING <temp34>.
+    sy-tabix = temp35.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    temp37 = sy-tabix.
+    READ TABLE mt_node INDEX index ASSIGNING <temp36>.
+    sy-tabix = temp37.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    LOOP AT <temp36>-t_attribute INTO ls_attribute.
       " an attribute may come with its prefix
-      DATA(lv_name) = ls_attribute-name.
+      lv_name = ls_attribute-name.
       IF contains( val = lv_name
                    sub = `:` ).
         lv_name = substring_after( val = lv_name
@@ -256,10 +352,29 @@ CLASS zabaputil_cl_util_dmn_parse IMPLEMENTATION.
   METHOD content.
 
     " the text of an element: its values, the child elements left out
-    DATA(lv_index) = index + 1.
-    DATA(lv_close) = mt_node[ index ]-close.
+    DATA lv_index TYPE i.
+    DATA lv_close TYPE zabaputil_cl_util_dmn_parse=>ty_s_node-close.
+    FIELD-SYMBOLS <temp38> LIKE LINE OF mt_node.
+    DATA temp39 LIKE sy-tabix.
+      DATA ls_node LIKE LINE OF mt_node.
+      FIELD-SYMBOLS <temp40> LIKE LINE OF mt_node.
+      DATA temp41 LIKE sy-tabix.
+    lv_index = index + 1.
+    temp39 = sy-tabix.
+    READ TABLE mt_node INDEX index ASSIGNING <temp38>.
+    sy-tabix = temp39.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    lv_close = <temp38>-close.
     WHILE lv_index < lv_close.
-      DATA(ls_node) = mt_node[ lv_index ].
+      temp41 = sy-tabix.
+      READ TABLE mt_node INDEX lv_index ASSIGNING <temp40>.
+      sy-tabix = temp41.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      ls_node = <temp40>.
       IF ls_node-kind = zabaputil_cl_util_dmn_context=>cs_xml_node-value.
         result = result && ls_node-value.
       ENDIF.
@@ -270,8 +385,19 @@ CLASS zabaputil_cl_util_dmn_parse IMPLEMENTATION.
 
   METHOD child.
 
-    LOOP AT children( index ) INTO DATA(lv_child).
-      IF mt_node[ lv_child ]-name = name.
+    DATA temp35 TYPE zabaputil_cl_util_dmn_parse=>ty_t_index.
+    DATA lv_child LIKE LINE OF temp35.
+      FIELD-SYMBOLS <temp36> LIKE LINE OF mt_node.
+      DATA temp37 LIKE sy-tabix.
+    temp35 = children( index ).
+    LOOP AT temp35 INTO lv_child.
+      temp37 = sy-tabix.
+      READ TABLE mt_node INDEX lv_child ASSIGNING <temp36>.
+      sy-tabix = temp37.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      IF <temp36>-name = name.
         result = lv_child.
         RETURN.
       ENDIF.
@@ -282,12 +408,14 @@ CLASS zabaputil_cl_util_dmn_parse IMPLEMENTATION.
   METHOD child_text.
 
     " the content of the child <text> of the child name
-    DATA(lv_child) = child( index = index
+    DATA lv_child TYPE i.
+    DATA lv_text TYPE i.
+    lv_child = child( index = index
                             name  = name ).
     IF lv_child = 0.
       RETURN.
     ENDIF.
-    DATA(lv_text) = child( index = lv_child
+    lv_text = child( index = lv_child
                            name  = `text` ).
     IF lv_text = 0.
       RETURN.
@@ -297,6 +425,11 @@ CLASS zabaputil_cl_util_dmn_parse IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD definitions.
+    DATA temp38 TYPE zabaputil_cl_util_dmn_parse=>ty_t_index.
+    DATA lv_child LIKE LINE OF temp38.
+      DATA lv_name TYPE zabaputil_cl_util_dmn_parse=>ty_s_node-name.
+      FIELD-SYMBOLS <temp42> LIKE LINE OF mt_node.
+      DATA temp43 LIKE sy-tabix.
 
     result-id        = attribute( index = index
                                   name  = `id` ).
@@ -305,8 +438,15 @@ CLASS zabaputil_cl_util_dmn_parse IMPLEMENTATION.
     result-namespace = attribute( index = index
                                   name  = `namespace` ).
 
-    LOOP AT children( index ) INTO DATA(lv_child).
-      DATA(lv_name) = mt_node[ lv_child ]-name.
+    temp38 = children( index ).
+    LOOP AT temp38 INTO lv_child.
+      temp43 = sy-tabix.
+      READ TABLE mt_node INDEX lv_child ASSIGNING <temp42>.
+      sy-tabix = temp43.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      lv_name = <temp42>-name.
       CASE lv_name.
         WHEN `inputData`.
           INSERT input_data( lv_child ) INTO TABLE result-t_input_data.
@@ -326,12 +466,13 @@ CLASS zabaputil_cl_util_dmn_parse IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD input_data.
+    DATA lv_variable TYPE i.
 
     result-id       = attribute( index = index
                                  name  = `id` ).
     result-name     = attribute( index = index
                                  name  = `name` ).
-    DATA(lv_variable) = child( index = index
+    lv_variable = child( index = index
                                name  = `variable` ).
     IF lv_variable <> 0.
       result-type_ref = attribute( index = lv_variable
@@ -341,21 +482,47 @@ CLASS zabaputil_cl_util_dmn_parse IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD decision.
+    DATA temp39 TYPE zabaputil_cl_util_dmn_parse=>ty_t_index.
+    DATA lv_child LIKE LINE OF temp39.
+      DATA lv_name TYPE zabaputil_cl_util_dmn_parse=>ty_s_node-name.
+      FIELD-SYMBOLS <temp45> LIKE LINE OF mt_node.
+      DATA temp46 LIKE sy-tabix.
+          DATA temp40 TYPE zabaputil_cl_util_dmn_parse=>ty_t_index.
+          DATA lv_requirement LIKE LINE OF temp40.
+            FIELD-SYMBOLS <temp41> LIKE LINE OF mt_node.
+            DATA temp42 LIKE sy-tabix.
+          DATA temp43 TYPE zabaputil_cl_util_dmn_parse=>ty_t_index.
+            FIELD-SYMBOLS <temp44> LIKE LINE OF mt_node.
+            DATA temp45 LIKE sy-tabix.
 
     result-id   = attribute( index = index
                              name  = `id` ).
     result-name = attribute( index = index
                              name  = `name` ).
 
-    LOOP AT children( index ) INTO DATA(lv_child).
-      DATA(lv_name) = mt_node[ lv_child ]-name.
+    temp39 = children( index ).
+    LOOP AT temp39 INTO lv_child.
+      temp46 = sy-tabix.
+      READ TABLE mt_node INDEX lv_child ASSIGNING <temp45>.
+      sy-tabix = temp46.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      lv_name = <temp45>-name.
       CASE lv_name.
         WHEN `variable`.
           result-type_ref = attribute( index = lv_child
                                        name  = `typeRef` ).
         WHEN `informationRequirement`.
-          LOOP AT children( lv_child ) INTO DATA(lv_requirement).
-            CASE mt_node[ lv_requirement ]-name.
+          temp40 = children( lv_child ).
+          LOOP AT temp40 INTO lv_requirement.
+            temp42 = sy-tabix.
+            READ TABLE mt_node INDEX lv_requirement ASSIGNING <temp41>.
+            sy-tabix = temp42.
+            IF sy-subrc <> 0.
+              ASSERT 1 = 0.
+            ENDIF.
+            CASE <temp41>-name.
               WHEN `requiredDecision`.
                 INSERT href( lv_requirement ) INTO TABLE result-t_required_decision.
               WHEN `requiredInput`.
@@ -363,8 +530,15 @@ CLASS zabaputil_cl_util_dmn_parse IMPLEMENTATION.
             ENDCASE.
           ENDLOOP.
         WHEN `knowledgeRequirement`.
-          LOOP AT children( lv_child ) INTO lv_requirement.
-            IF mt_node[ lv_requirement ]-name = `requiredKnowledge`.
+          temp43 = children( lv_child ).
+          LOOP AT temp43 INTO lv_requirement.
+            temp45 = sy-tabix.
+            READ TABLE mt_node INDEX lv_requirement ASSIGNING <temp44>.
+            sy-tabix = temp45.
+            IF sy-subrc <> 0.
+              ASSERT 1 = 0.
+            ENDIF.
+            IF <temp44>-name = `requiredKnowledge`.
               INSERT href( lv_requirement ) INTO TABLE result-t_required_knowledge.
             ENDIF.
           ENDLOOP.
@@ -392,6 +566,18 @@ CLASS zabaputil_cl_util_dmn_parse IMPLEMENTATION.
     DATA ls_input  TYPE zabaputil_cl_util_dmn_model=>ty_s_input.
     DATA ls_output TYPE zabaputil_cl_util_dmn_model=>ty_s_output.
     DATA ls_rule   TYPE zabaputil_cl_util_dmn_model=>ty_s_rule.
+    DATA temp46 TYPE zabaputil_cl_util_dmn_parse=>ty_t_index.
+    DATA lv_child LIKE LINE OF temp46.
+      FIELD-SYMBOLS <temp47> LIKE LINE OF mt_node.
+      DATA temp48 LIKE sy-tabix.
+          DATA lv_expression TYPE i.
+          DATA temp49 TYPE zabaputil_cl_util_dmn_parse=>ty_t_index.
+          DATA lv_entry LIKE LINE OF temp49.
+            DATA lv_text TYPE i.
+            DATA temp50 TYPE string.
+            DATA lv_content LIKE temp50.
+            FIELD-SYMBOLS <temp51> LIKE LINE OF mt_node.
+            DATA temp52 LIKE sy-tabix.
 
     result-id           = attribute( index = index
                                      name  = `id` ).
@@ -405,8 +591,15 @@ CLASS zabaputil_cl_util_dmn_parse IMPLEMENTATION.
       result-hit_policy = zabaputil_cl_util_dmn_model=>cs_hit_policy-unique.
     ENDIF.
 
-    LOOP AT children( index ) INTO DATA(lv_child).
-      CASE mt_node[ lv_child ]-name.
+    temp46 = children( index ).
+    LOOP AT temp46 INTO lv_child.
+      temp48 = sy-tabix.
+      READ TABLE mt_node INDEX lv_child ASSIGNING <temp47>.
+      sy-tabix = temp48.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      CASE <temp47>-name.
         WHEN `input`.
           CLEAR ls_input.
           ls_input-id           = attribute( index = lv_child
@@ -417,7 +610,7 @@ CLASS zabaputil_cl_util_dmn_parse IMPLEMENTATION.
                                               name  = `inputExpression` ).
           ls_input-input_values = child_text( index = lv_child
                                               name  = `inputValues` ).
-          DATA(lv_expression) = child( index = lv_child
+          lv_expression = child( index = lv_child
                                        name  = `inputExpression` ).
           IF lv_expression <> 0.
             ls_input-type_ref = attribute( index = lv_expression
@@ -446,11 +639,23 @@ CLASS zabaputil_cl_util_dmn_parse IMPLEMENTATION.
           CLEAR ls_rule.
           ls_rule-id = attribute( index = lv_child
                                   name  = `id` ).
-          LOOP AT children( lv_child ) INTO DATA(lv_entry).
-            DATA(lv_text) = child( index = lv_entry
+          temp49 = children( lv_child ).
+          LOOP AT temp49 INTO lv_entry.
+            lv_text = child( index = lv_entry
                                    name  = `text` ).
-            DATA(lv_content) = COND string( WHEN lv_text <> 0 THEN content( lv_text ) ).
-            CASE mt_node[ lv_entry ]-name.
+            IF lv_text <> 0.
+              temp50 = content( lv_text ).
+            ELSE.
+              CLEAR temp50.
+            ENDIF.
+            lv_content = temp50.
+            temp52 = sy-tabix.
+            READ TABLE mt_node INDEX lv_entry ASSIGNING <temp51>.
+            sy-tabix = temp52.
+            IF sy-subrc <> 0.
+              ASSERT 1 = 0.
+            ENDIF.
+            CASE <temp51>-name.
               WHEN `inputEntry`.
                 INSERT lv_content INTO TABLE ls_rule-t_input_entry.
               WHEN `outputEntry`.
@@ -468,27 +673,47 @@ CLASS zabaputil_cl_util_dmn_parse IMPLEMENTATION.
   METHOD item_definition.
 
     DATA ls_item TYPE zabaputil_cl_util_dmn_model=>ty_s_item_definition.
+    DATA temp1 TYPE xsdboolean.
+    DATA lv_type_ref TYPE i.
+    DATA temp53 TYPE string.
+    DATA lv_path LIKE temp53.
+    DATA temp54 TYPE zabaputil_cl_util_dmn_parse=>ty_t_index.
+    DATA lv_child LIKE LINE OF temp54.
+      FIELD-SYMBOLS <temp55> LIKE LINE OF mt_node.
+      DATA temp56 LIKE sy-tabix.
 
     ls_item-id             = attribute( index = index
                                         name  = `id` ).
     ls_item-name           = attribute( index = index
                                         name  = `name` ).
     ls_item-parent         = parent.
-    ls_item-is_collection  = xsdbool( attribute( index = index
-                                                 name  = `isCollection` ) = `true` ).
+    temp1 = boolc( attribute( index = index
+name = `isCollection` ) = `true` ).
+    ls_item-is_collection  = temp1.
     ls_item-allowed_values = child_text( index = index
                                          name  = `allowedValues` ).
-    DATA(lv_type_ref) = child( index = index
+    lv_type_ref = child( index = index
                                name  = `typeRef` ).
     IF lv_type_ref <> 0.
       ls_item-type_ref = condense( content( lv_type_ref ) ).
     ENDIF.
     INSERT ls_item INTO TABLE t_item.
 
-    DATA(lv_path) = COND string( WHEN parent IS INITIAL THEN ls_item-name
-                                 ELSE |{ parent }.{ ls_item-name }| ).
-    LOOP AT children( index ) INTO DATA(lv_child).
-      IF mt_node[ lv_child ]-name = `itemComponent`.
+    IF parent IS INITIAL.
+      temp53 = ls_item-name.
+    ELSE.
+      temp53 = |{ parent }.{ ls_item-name }|.
+    ENDIF.
+    lv_path = temp53.
+    temp54 = children( index ).
+    LOOP AT temp54 INTO lv_child.
+      temp56 = sy-tabix.
+      READ TABLE mt_node INDEX lv_child ASSIGNING <temp55>.
+      sy-tabix = temp56.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      IF <temp55>-name = `itemComponent`.
         item_definition( EXPORTING index  = lv_child
                                    parent = lv_path
                          CHANGING  t_item = t_item ).

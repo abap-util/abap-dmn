@@ -38,26 +38,59 @@ CLASS ltcl_expression IMPLEMENTATION.
 
   METHOD scope.
 
-    result = zabaputil_cl_util_dmn_value=>context( VALUE #(
-      ( name = `Age` value = zabaputil_cl_util_dmn_value=>number( 18 ) )
-      ( name = `Order Amount` value = zabaputil_cl_util_dmn_value=>number( 1500 ) )
-      ( name = `Order` value = zabaputil_cl_util_dmn_value=>number( 7 ) )
-      ( name = `Customer` value = zabaputil_cl_util_dmn_value=>string( `Business` ) )
-      ( name = `Limit` value = zabaputil_cl_util_dmn_value=>number( 1000 ) )
-      ( name = `isAffordable` value = zabaputil_cl_util_dmn_value=>boolean( abap_true ) )
-      ( name = `Nothing` value = zabaputil_cl_util_dmn_value=>null( ) )
-      ( name = `Since` value = zabaputil_cl_util_dmn_value=>date( '20240131' ) )
-      ( name = `Sizes` value = zabaputil_cl_util_dmn_value=>list( VALUE #( ( zabaputil_cl_util_dmn_value=>number( 5 ) )
-                                                                           ( zabaputil_cl_util_dmn_value=>number( 7 ) ) ) ) )
-      ( name = `Applicant` value = zabaputil_cl_util_dmn_value=>context( VALUE #(
-          ( name = `Monthly Income` value = zabaputil_cl_util_dmn_value=>number( 2000 ) )
-          ( name = `name` value = zabaputil_cl_util_dmn_value=>string( `ACME GmbH` ) ) ) ) ) ) ).
+    DATA temp1 TYPE zabaputil_cl_util_dmn_value=>ty_t_entry.
+    DATA temp2 LIKE LINE OF temp1.
+    DATA temp3 TYPE zabaputil_cl_util_dmn_value=>ty_t_value.
+    DATA temp5 TYPE zabaputil_cl_util_dmn_value=>ty_t_entry.
+    DATA temp6 LIKE LINE OF temp5.
+    CLEAR temp1.
+    temp2-name = `Age`.
+    temp2-value = zabaputil_cl_util_dmn_value=>number( 18 ).
+    INSERT temp2 INTO TABLE temp1.
+    temp2-name = `Order Amount`.
+    temp2-value = zabaputil_cl_util_dmn_value=>number( 1500 ).
+    INSERT temp2 INTO TABLE temp1.
+    temp2-name = `Order`.
+    temp2-value = zabaputil_cl_util_dmn_value=>number( 7 ).
+    INSERT temp2 INTO TABLE temp1.
+    temp2-name = `Customer`.
+    temp2-value = zabaputil_cl_util_dmn_value=>string( `Business` ).
+    INSERT temp2 INTO TABLE temp1.
+    temp2-name = `Limit`.
+    temp2-value = zabaputil_cl_util_dmn_value=>number( 1000 ).
+    INSERT temp2 INTO TABLE temp1.
+    temp2-name = `isAffordable`.
+    temp2-value = zabaputil_cl_util_dmn_value=>boolean( abap_true ).
+    INSERT temp2 INTO TABLE temp1.
+    temp2-name = `Nothing`.
+    temp2-value = zabaputil_cl_util_dmn_value=>null( ).
+    INSERT temp2 INTO TABLE temp1.
+    temp2-name = `Since`.
+    temp2-value = zabaputil_cl_util_dmn_value=>date( '20240131' ).
+    INSERT temp2 INTO TABLE temp1.
+    temp2-name = `Sizes`.
+    CLEAR temp3.
+    INSERT zabaputil_cl_util_dmn_value=>number( 5 ) INTO TABLE temp3.
+    INSERT zabaputil_cl_util_dmn_value=>number( 7 ) INTO TABLE temp3.
+    temp2-value = zabaputil_cl_util_dmn_value=>list( temp3 ).
+    INSERT temp2 INTO TABLE temp1.
+    temp2-name = `Applicant`.
+    CLEAR temp5.
+    temp6-name = `Monthly Income`.
+    temp6-value = zabaputil_cl_util_dmn_value=>number( 2000 ).
+    INSERT temp6 INTO TABLE temp5.
+    temp6-name = `name`.
+    temp6-value = zabaputil_cl_util_dmn_value=>string( `ACME GmbH` ).
+    INSERT temp6 INTO TABLE temp5.
+    temp2-value = zabaputil_cl_util_dmn_value=>context( temp5 ).
+    INSERT temp2 INTO TABLE temp1.
+    result = zabaputil_cl_util_dmn_value=>context( temp1 ).
 
   ENDMETHOD.
 
   METHOD setup.
 
-    mo_feel = NEW #( ).
+    CREATE OBJECT mo_feel.
 
   ENDMETHOD.
 
@@ -140,6 +173,8 @@ CLASS ltcl_expression IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD strings.
+    FIELD-SYMBOLS <temp3> LIKE LINE OF mo_feel->t_message.
+    DATA temp4 LIKE sy-tabix.
 
     assert( expression = `"You are " + Customer`    exp = `"You are Business"` ).
     assert( expression = `"say \"hi\""`             exp = `"say \"hi\""` ).
@@ -149,8 +184,14 @@ CLASS ltcl_expression IMPLEMENTATION.
     " a surrogate pair is one character
     assert( expression = `"\uD83D\uDCA9" = "\U01F4A9"` exp = `true` ).
     assert( expression = `"a" + 1`                  exp = `null` ).
+    temp4 = sy-tabix.
+    READ TABLE mo_feel->t_message INDEX 1 ASSIGNING <temp3>.
+    sy-tabix = temp4.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `TYPE_ERROR`
-                                        act = mo_feel->t_message[ 1 ]-code ).
+                                        act = <temp3>-code ).
 
   ENDMETHOD.
 
@@ -196,25 +237,42 @@ CLASS ltcl_expression IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD division_by_zero.
+    FIELD-SYMBOLS <temp5> LIKE LINE OF mo_feel->t_message.
+    DATA temp6 LIKE sy-tabix.
 
     assert( expression = `(10+20)/0` exp = `null` ).
+    temp6 = sy-tabix.
+    READ TABLE mo_feel->t_message INDEX 1 ASSIGNING <temp5>.
+    sy-tabix = temp6.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `DIVISION_BY_ZERO`
-                                        act = mo_feel->t_message[ 1 ]-code ).
+                                        act = <temp5>-code ).
 
   ENDMETHOD.
 
   METHOD dates.
+    FIELD-SYMBOLS <temp7> LIKE LINE OF mo_feel->t_message.
+    DATA temp8 LIKE sy-tabix.
 
     assert( expression = `date("2024-02-29")`                       exp = `date("2024-02-29")` ).
     assert( expression = `Since < date("2024-02-01")`               exp = `true` ).
     assert( expression = `Since = date("2024-01-31")`               exp = `true` ).
     assert( expression = `date("2023-02-29")`                       exp = `null` ).
+    temp8 = sy-tabix.
+    READ TABLE mo_feel->t_message INDEX 1 ASSIGNING <temp7>.
+    sy-tabix = temp8.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `TYPE_ERROR`
-                                        act = mo_feel->t_message[ 1 ]-code ).
+                                        act = <temp7>-code ).
 
   ENDMETHOD.
 
   METHOD unsupported.
+    DATA ls_message LIKE LINE OF mo_feel->t_message.
 
     assert( expression = `if Age > 18 then 1 else 0`  exp = `null` ).
     assert( expression = `[1, 2, 3]`                  exp = `null` ).
@@ -223,7 +281,7 @@ CLASS ltcl_expression IMPLEMENTATION.
     assert( expression = `Age between 1 and 2`        exp = `null` ).
     assert( expression = `get value({a: 1}, "a")`     exp = `null` ).
     assert( expression = `Since.year`                 exp = `null` ).
-    LOOP AT mo_feel->t_message INTO DATA(ls_message).
+    LOOP AT mo_feel->t_message INTO ls_message.
       cl_abap_unit_assert=>assert_equals( exp = `UNSUPPORTED`
                                           act = ls_message-code
                                           msg = ls_message-text ).
@@ -234,21 +292,45 @@ CLASS ltcl_expression IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD errors.
+    FIELD-SYMBOLS <temp9> LIKE LINE OF mo_feel->t_message.
+    DATA temp10 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp11> LIKE LINE OF mo_feel->t_message.
+    DATA temp12 LIKE sy-tabix.
+    FIELD-SYMBOLS <temp13> LIKE LINE OF mo_feel->t_message.
+    DATA temp14 LIKE sy-tabix.
 
     assert( expression = `Age +`        exp = `null` ).
     assert( expression = `(Age`         exp = `null` ).
     assert( expression = `"open`        exp = `null` ).
     assert( expression = `Age Age`      exp = `null` ).
     assert( expression = `Unknown + 1`  exp = `null` ).
+    temp10 = sy-tabix.
+    READ TABLE mo_feel->t_message INDEX 1 ASSIGNING <temp9>.
+    sy-tabix = temp10.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `PARSE_ERROR`
-                                        act = mo_feel->t_message[ 1 ]-code ).
+                                        act = <temp9>-code ).
+    temp12 = sy-tabix.
+    READ TABLE mo_feel->t_message INDEX 5 ASSIGNING <temp11>.
+    sy-tabix = temp12.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `UNKNOWN_NAME`
-                                        act = mo_feel->t_message[ 5 ]-code ).
+                                        act = <temp11>-code ).
 
     " the position of the operator that cannot start an operand: its first character
     assert( expression = `1 + ** 2`     exp = `null` ).
+    temp14 = sy-tabix.
+    READ TABLE mo_feel->t_message INDEX 6 ASSIGNING <temp13>.
+    sy-tabix = temp14.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `unexpected ** at 5: 1 + ** 2`
-                                        act = mo_feel->t_message[ 6 ]-text ).
+                                        act = <temp13>-text ).
 
   ENDMETHOD.
 
@@ -288,7 +370,7 @@ CLASS ltcl_test IMPLEMENTATION.
 
   METHOD setup.
 
-    mo_feel = NEW #( ).
+    CREATE OBJECT mo_feel.
 
   ENDMETHOD.
 
@@ -311,7 +393,8 @@ CLASS ltcl_test IMPLEMENTATION.
 
   METHOD numbers.
 
-    DATA(lo_18) = zabaputil_cl_util_dmn_value=>number( 18 ).
+    DATA lo_18 TYPE REF TO zabaputil_cl_util_dmn_value.
+    lo_18 = zabaputil_cl_util_dmn_value=>number( 18 ).
     assert( tests = `>=18`   input = lo_18 exp = `true` ).
     assert( tests = `<18`    input = lo_18 exp = `false` ).
     assert( tests = `> 17.5` input = lo_18 exp = `true` ).
@@ -325,7 +408,8 @@ CLASS ltcl_test IMPLEMENTATION.
 
   METHOD intervals.
 
-    DATA(lo_5) = zabaputil_cl_util_dmn_value=>number( 5 ).
+    DATA lo_5 TYPE REF TO zabaputil_cl_util_dmn_value.
+    lo_5 = zabaputil_cl_util_dmn_value=>number( 5 ).
     assert( tests = `[1..5]` input = lo_5 exp = `true` ).
     assert( tests = `[1..5)` input = lo_5 exp = `false` ).
     assert( tests = `[1..5[` input = lo_5 exp = `false` ).
@@ -341,7 +425,8 @@ CLASS ltcl_test IMPLEMENTATION.
 
   METHOD strings.
 
-    DATA(lo_low) = zabaputil_cl_util_dmn_value=>string( `Low` ).
+    DATA lo_low TYPE REF TO zabaputil_cl_util_dmn_value.
+    lo_low = zabaputil_cl_util_dmn_value=>string( `Low` ).
     assert( tests = `"Medium","Low"` input = lo_low exp = `true` ).
     assert( tests = `"High"`         input = lo_low exp = `false` ).
     assert( tests = `"low"`          input = lo_low exp = `false` ).
@@ -358,7 +443,8 @@ CLASS ltcl_test IMPLEMENTATION.
 
   METHOD dates.
 
-    DATA(lo_date) = zabaputil_cl_util_dmn_value=>date( '20240131' ).
+    DATA lo_date TYPE REF TO zabaputil_cl_util_dmn_value.
+    lo_date = zabaputil_cl_util_dmn_value=>date( '20240131' ).
     assert( tests = `< date("2024-02-01")` input = lo_date exp = `true` ).
     assert( tests = `[date("2024-01-01")..date("2024-01-31")]` input = lo_date exp = `true` ).
     assert( tests = `date("2024-01-30")` input = lo_date exp = `false` ).
@@ -367,7 +453,8 @@ CLASS ltcl_test IMPLEMENTATION.
 
   METHOD lists.
 
-    DATA(lo_7) = zabaputil_cl_util_dmn_value=>number( 7 ).
+    DATA lo_7 TYPE REF TO zabaputil_cl_util_dmn_value.
+    lo_7 = zabaputil_cl_util_dmn_value=>number( 7 ).
     assert( tests = `<5, [6..8], >100` input = lo_7 exp = `true` ).
     assert( tests = `<5, >100`         input = lo_7 exp = `false` ).
     " an expression that gives a list: the input is one of its items
@@ -378,7 +465,8 @@ CLASS ltcl_test IMPLEMENTATION.
 
   METHOD negation.
 
-    DATA(lo_low) = zabaputil_cl_util_dmn_value=>string( `Low` ).
+    DATA lo_low TYPE REF TO zabaputil_cl_util_dmn_value.
+    lo_low = zabaputil_cl_util_dmn_value=>string( `Low` ).
     assert( tests = `not("High")`         input = lo_low exp = `true` ).
     assert( tests = `not("Medium","Low")` input = lo_low exp = `false` ).
     assert( tests = `not(<5, >10)` input = zabaputil_cl_util_dmn_value=>number( 7 ) exp = `true` ).
@@ -387,7 +475,8 @@ CLASS ltcl_test IMPLEMENTATION.
 
   METHOD names.
 
-    DATA(lo_1500) = zabaputil_cl_util_dmn_value=>number( 1500 ).
+    DATA lo_1500 TYPE REF TO zabaputil_cl_util_dmn_value.
+    lo_1500 = zabaputil_cl_util_dmn_value=>number( 1500 ).
     assert( tests = `>= Limit`         input = lo_1500 exp = `true` ).
     assert( tests = `Order Amount`     input = lo_1500 exp = `true` ).
     assert( tests = `? > Limit`        input = lo_1500 exp = `true` ).
@@ -397,7 +486,8 @@ CLASS ltcl_test IMPLEMENTATION.
 
   METHOD nulls.
 
-    DATA(lo_null) = zabaputil_cl_util_dmn_value=>null( ).
+    DATA lo_null TYPE REF TO zabaputil_cl_util_dmn_value.
+    lo_null = zabaputil_cl_util_dmn_value=>null( ).
     assert( tests = `null`     input = lo_null exp = `true` ).
     assert( tests = `>5`       input = lo_null exp = `null` ).
     assert( tests = `5`        input = lo_null exp = `false` ).
@@ -409,13 +499,21 @@ CLASS ltcl_test IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD errors.
+    FIELD-SYMBOLS <temp15> LIKE LINE OF mo_feel->t_message.
+    DATA temp16 LIKE sy-tabix.
 
     assert( tests = `[1..5`  input = zabaputil_cl_util_dmn_value=>number( 1 ) exp = `null` ).
     assert( tests = `>`      input = zabaputil_cl_util_dmn_value=>number( 1 ) exp = `null` ).
     cl_abap_unit_assert=>assert_equals( exp = 2
                                         act = lines( mo_feel->t_message ) ).
+    temp16 = sy-tabix.
+    READ TABLE mo_feel->t_message INDEX 1 ASSIGNING <temp15>.
+    sy-tabix = temp16.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
     cl_abap_unit_assert=>assert_equals( exp = `PARSE_ERROR`
-                                        act = mo_feel->t_message[ 1 ]-code ).
+                                        act = <temp15>-code ).
 
   ENDMETHOD.
 

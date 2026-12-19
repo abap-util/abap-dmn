@@ -52,7 +52,7 @@ CLASS zabaputil_cl_util_dmn_model DEFINITION
       END OF cs_version.
 
     "! Ids of other elements, as an href names them (without the #)
-    TYPES ty_t_id TYPE STANDARD TABLE OF string WITH EMPTY KEY.
+    TYPES ty_t_id TYPE STANDARD TABLE OF string WITH DEFAULT KEY.
 
     "! An input data: a value the caller hands in
     TYPES:
@@ -64,7 +64,7 @@ CLASS zabaputil_cl_util_dmn_model DEFINITION
         "! the typeRef of its variable, e.g. number or tCustomer
         type_ref TYPE string,
       END OF ty_s_input_data.
-    TYPES ty_t_input_data TYPE STANDARD TABLE OF ty_s_input_data WITH EMPTY KEY.
+    TYPES ty_t_input_data TYPE STANDARD TABLE OF ty_s_input_data WITH DEFAULT KEY.
 
     "! An input column of a decision table
     TYPES:
@@ -79,7 +79,7 @@ CLASS zabaputil_cl_util_dmn_model DEFINITION
         "! the text of the input values: unary tests, empty when there are none
         input_values TYPE string,
       END OF ty_s_input.
-    TYPES ty_t_input TYPE STANDARD TABLE OF ty_s_input WITH EMPTY KEY.
+    TYPES ty_t_input TYPE STANDARD TABLE OF ty_s_input WITH DEFAULT KEY.
 
     "! An output column of a decision table
     TYPES:
@@ -95,7 +95,7 @@ CLASS zabaputil_cl_util_dmn_model DEFINITION
         "! the text of the default output entry, empty when there is none
         default_output TYPE string,
       END OF ty_s_output.
-    TYPES ty_t_output TYPE STANDARD TABLE OF ty_s_output WITH EMPTY KEY.
+    TYPES ty_t_output TYPE STANDARD TABLE OF ty_s_output WITH DEFAULT KEY.
 
     "! A rule of a decision table: one text per input and per output column
     TYPES:
@@ -108,7 +108,7 @@ CLASS zabaputil_cl_util_dmn_model DEFINITION
         "! the annotation entries, one per annotation column
         t_annotation   TYPE string_table,
       END OF ty_s_rule.
-    TYPES ty_t_rule TYPE STANDARD TABLE OF ty_s_rule WITH EMPTY KEY.
+    TYPES ty_t_rule TYPE STANDARD TABLE OF ty_s_rule WITH DEFAULT KEY.
 
     "! A decision table
     TYPES:
@@ -146,7 +146,7 @@ CLASS zabaputil_cl_util_dmn_model DEFINITION
         "! the decision table, when kind is cs_kind-decision_table
         decision_table      TYPE ty_s_decision_table,
       END OF ty_s_decision.
-    TYPES ty_t_decision TYPE STANDARD TABLE OF ty_s_decision WITH EMPTY KEY.
+    TYPES ty_t_decision TYPE STANDARD TABLE OF ty_s_decision WITH DEFAULT KEY.
 
     "! An item definition, or a component of one. A component names the
     "! item definition (or component) it belongs to in parent, a path of
@@ -165,7 +165,7 @@ CLASS zabaputil_cl_util_dmn_model DEFINITION
         "! abap_true for isCollection="true"
         is_collection  TYPE abap_bool,
       END OF ty_s_item_definition.
-    TYPES ty_t_item_definition TYPE STANDARD TABLE OF ty_s_item_definition WITH EMPTY KEY.
+    TYPES ty_t_item_definition TYPE STANDARD TABLE OF ty_s_item_definition WITH DEFAULT KEY.
 
     "! A message of the evaluation: what could not be evaluated, and why
     TYPES:
@@ -178,7 +178,7 @@ CLASS zabaputil_cl_util_dmn_model DEFINITION
         element  TYPE string,
         text     TYPE string,
       END OF ty_s_message.
-    TYPES ty_t_message TYPE STANDARD TABLE OF ty_s_message WITH EMPTY KEY.
+    TYPES ty_t_message TYPE STANDARD TABLE OF ty_s_message WITH DEFAULT KEY.
 
     "! The definitions: the whole model
     TYPES:
