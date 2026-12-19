@@ -181,7 +181,7 @@ CLASS zabaputil_cl_util_dmn_value DEFINITION
     "! The value as a canonical text: null, numbers as format_number( ),
     "! strings in double quotes, true / false, date("2024-01-31"), lists in
     "! brackets, contexts in braces - {name: value, other: value}; a name
-    "! that holds one of : , { } [ ] " is written in double quotes
+    "! that is empty or holds one of : , { } [ ] " is written in double quotes
     "! @parameter result | the text
     METHODS to_string
       RETURNING
@@ -464,7 +464,9 @@ CLASS zabaputil_cl_util_dmn_value IMPLEMENTATION.
             IF gv_pos >= strlen( gv_text ).
               RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error.
             ENDIF.
-            lv_name = condense( lv_name ).
+            " the blanks in front of the colon go, those inside the name stay
+            lv_name = shift_right( val = lv_name
+                                   sub = ` ` ).
           ENDIF.
           gv_pos = gv_pos + 1.
           INSERT VALUE #( name  = lv_name
@@ -508,7 +510,7 @@ CLASS zabaputil_cl_util_dmn_value IMPLEMENTATION.
         lv_number = lv_number && gv_text+gv_pos(1).
         gv_pos = gv_pos + 1.
       ENDWHILE.
-      IF lv_number IS INITIAL OR lv_number CN `0123456789.-+eE`.
+      IF lv_number IS INITIAL.
         RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error.
       ENDIF.
       result = number( CONV decfloat34( lv_number ) ).

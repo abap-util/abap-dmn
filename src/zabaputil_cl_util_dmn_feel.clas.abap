@@ -79,7 +79,7 @@ CLASS zabaputil_cl_util_dmn_feel DEFINITION
     TYPES:
       BEGIN OF ty_s_node,
         "! literal, name, path, negate, binary, and, or, call, test_compare,
-        "! test_interval, test_equal, test_any, test_not, tests
+        "! test_interval, test_equal, test_not, tests
         kind    TYPE string,
         "! the operator, the name, the function, the text of a string
         text    TYPE string,
@@ -258,7 +258,7 @@ CLASS zabaputil_cl_util_dmn_feel DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
-    "! The number of hex digits, upper case; -1 for a text that is none
+    "! The value of a text of hex digits, upper case; -1 for a text that is none
     CLASS-METHODS hex_value
       IMPORTING
         hex           TYPE string
@@ -943,7 +943,7 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
           WHEN OTHERS.
             RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error
               EXPORTING
-                val = |{ cs_code-parse_error } - unexpected { ls_token-text } at { mv_pos }|.
+                val = |{ cs_code-parse_error } - unexpected { ls_token-text } at { ls_token-end - strlen( ls_token-text ) + 1 }|.
         ENDCASE.
       WHEN OTHERS.
         RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error

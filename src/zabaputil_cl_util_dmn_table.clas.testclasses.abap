@@ -299,6 +299,9 @@ CLASS ltcl_table IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals(
       exp = VALUE string_table( ( `"a,b"` ) ( `[1..5]` ) ( `f(1, 2)` ) ( `"say \"x, y\""` ) )
       act = zabaputil_cl_util_dmn_table=>split( ` "a,b", [1..5],f(1, 2) , "say \"x, y\"" ` ) ).
+    cl_abap_unit_assert=>assert_equals(
+      exp = VALUE string_table( ( `"High  Risk"` ) ( `"Low"` ) )
+      act = zabaputil_cl_util_dmn_table=>split( `  "High  Risk",  "Low"  ` ) ).
 
   ENDMETHOD.
 

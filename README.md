@@ -56,7 +56,7 @@ TYPES:
 DATA(lo_dmn) = zabaputil_cl_util_dmn=>load( lv_xml ).
 
 " input from a structure: a component matches an input data by its name
-" (case and blanks aside: ORDER_AMOUNT is "Order Amount")
+" (case, blanks, underscores and hyphens aside: ORDER_AMOUNT is "Order Amount")
 DATA(ls_result) = lo_dmn->evaluate( decision = `Discount`
                                     input    = VALUE ty_s_order( customer     = `Business`
                                                                  order_amount = `1500.00` ) ).
