@@ -408,9 +408,13 @@ CLASS zabaputil_cl_util_dmn_table IMPLEMENTATION.
                                                                            off = lv_pos
                                                                            len = 1 ) ).
       IF lv_pos = lv_length OR ( lv_char = `,` AND lv_depth = 0 AND lv_quote = abap_false ).
-        DATA(lv_part) = condense( substring( val = text
-                                             off = lv_start
-                                             len = lv_pos - lv_start ) ).
+        " the blanks around the part go, those inside it (in a string) stay
+        DATA(lv_part) = substring( val = text
+                                   off = lv_start
+                                   len = lv_pos - lv_start ).
+        lv_part = shift_left( val = shift_right( val = lv_part
+                                                 sub = ` ` )
+                              sub = ` ` ).
         IF lv_part IS NOT INITIAL.
           INSERT lv_part INTO TABLE result.
         ENDIF.
