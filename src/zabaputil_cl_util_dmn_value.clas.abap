@@ -181,7 +181,7 @@ CLASS zabaputil_cl_util_dmn_value DEFINITION
     "! The value as a canonical text: null, numbers as format_number( ),
     "! strings in double quotes, true / false, date("2024-01-31"), lists in
     "! brackets, contexts in braces - {name: value, other: value}; a name
-    "! that holds one of : , { } [ ] " is written in double quotes
+    "! that is empty or holds one of : , { } [ ] " is written in double quotes
     "! @parameter result | the text
     METHODS to_string
       RETURNING
