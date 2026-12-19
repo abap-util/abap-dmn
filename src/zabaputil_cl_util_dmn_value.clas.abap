@@ -464,7 +464,9 @@ CLASS zabaputil_cl_util_dmn_value IMPLEMENTATION.
             IF gv_pos >= strlen( gv_text ).
               RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error.
             ENDIF.
-            lv_name = condense( lv_name ).
+            " the blanks in front of the colon go, those inside the name stay
+            lv_name = shift_right( val = lv_name
+                                   sub = ` ` ).
           ENDIF.
           gv_pos = gv_pos + 1.
           INSERT VALUE #( name  = lv_name

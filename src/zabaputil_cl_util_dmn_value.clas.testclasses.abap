@@ -205,7 +205,8 @@ CLASS ltcl_value IMPLEMENTATION.
     DATA(lt_text) = VALUE string_table(
       ( `null` ) ( `true` ) ( `false` ) ( `-1500.25` ) ( `0` ) ( `"say \"hi\""` ) ( `date("2024-01-31")` )
       ( `[]` ) ( `{}` ) ( `[1, "a", null, [true]]` )
-      ( `{Status: "Approved", Order Amount: 1500, Lines: [{Quantity: 2}, {Quantity: 1}]}` ) ).
+      ( `{Status: "Approved", Order Amount: 1500, Lines: [{Quantity: 2}, {Quantity: 1}]}` )
+      ( `{Order  Amount: 1500}` ) ).
     LOOP AT lt_text INTO DATA(lv_text).
       cl_abap_unit_assert=>assert_equals( exp = lv_text
                                           act = zabaputil_cl_util_dmn_value=>from_string( lv_text )->to_string( )
