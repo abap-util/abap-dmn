@@ -943,7 +943,7 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
           WHEN OTHERS.
             RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error
               EXPORTING
-                val = |{ cs_code-parse_error } - unexpected { ls_token-text } at { mv_pos }|.
+                val = |{ cs_code-parse_error } - unexpected { ls_token-text } at { ls_token-end - strlen( ls_token-text ) + 1 }|.
         ENDCASE.
       WHEN OTHERS.
         RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error

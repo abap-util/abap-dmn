@@ -245,6 +245,11 @@ CLASS ltcl_expression IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( exp = `UNKNOWN_NAME`
                                         act = mo_feel->t_message[ 5 ]-code ).
 
+    " the position of the operator that cannot start an operand: its first character
+    assert( expression = `1 + ** 2`     exp = `null` ).
+    cl_abap_unit_assert=>assert_equals( exp = `unexpected ** at 5: 1 + ** 2`
+                                        act = mo_feel->t_message[ 6 ]-text ).
+
   ENDMETHOD.
 
 ENDCLASS.
