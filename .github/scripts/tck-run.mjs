@@ -23,7 +23,7 @@
  *                    where the null the engine gives is the value expected.
  *
  *   node .github/scripts/tck-run.mjs [--tck <folder>] [--report <file>]
- *                                    [--summary <file>] [--filter <text>]
+ *                                    [--summary <file>] [--filter <text>] [--check]
  *
  * The report is a JSON file with one entry per test case; the summary a table
  * per compliance level in Markdown. With --check the script exits 1 when fewer
