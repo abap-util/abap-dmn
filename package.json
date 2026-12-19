@@ -25,7 +25,7 @@
     "tck": "node .github/scripts/tck-fetch.mjs && npm run auto_transpile && node .github/scripts/tck-run.mjs"
   },
   "devDependencies": {
-    "@abaplint/cli": "^2.120.125",
+    "@abaplint/cli": "^2.120.149",
     "@abaplint/database-sqlite": "^2.14.12",
     "@abaplint/runtime": "^2.14.15",
     "@abaplint/transpiler-cli": "^2.14.15"
