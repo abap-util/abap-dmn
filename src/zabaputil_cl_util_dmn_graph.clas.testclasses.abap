@@ -131,7 +131,7 @@ CLASS ltcl_graph IMPLEMENTATION.
 
   METHOD unknown.
 
-    DATA(lo_graph) = NEW zabaputil_cl_util_dmn_graph( model = chain( ) ).
+    DATA(lo_graph) = NEW zabaputil_cl_util_dmn_graph( chain( ) ).
     cl_abap_unit_assert=>assert_true( lo_graph->evaluate( `Nothing` )->is_null( ) ).
     DATA(lt_message) = lo_graph->feel( )->t_message.
     cl_abap_unit_assert=>assert_equals( exp = `UNKNOWN_DECISION`
@@ -156,7 +156,7 @@ CLASS ltcl_graph IMPLEMENTATION.
   METHOD no_input.
 
     " an input data not handed in is null
-    DATA(lo_graph) = NEW zabaputil_cl_util_dmn_graph( model = chain( ) ).
+    DATA(lo_graph) = NEW zabaputil_cl_util_dmn_graph( chain( ) ).
     cl_abap_unit_assert=>assert_true( lo_graph->evaluate( `Price` )->is_null( ) ).
     cl_abap_unit_assert=>assert_initial( lo_graph->feel( )->t_message ).
 
