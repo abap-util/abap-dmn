@@ -220,7 +220,7 @@ CLASS ltcl_value IMPLEMENTATION.
                                         act = zabaputil_cl_util_dmn_value=>from_string( `1E3` )->to_string( ) ).
 
     " no value
-    LOOP AT VALUE string_table( ( `` ) ( `[1, 2` ) ( `{a 1}` ) ( `"open` ) ( `1 2` ) ( `nothing` ) ) INTO lv_text.
+    LOOP AT VALUE string_table( ( `` ) ( `[1, 2` ) ( `{a 1}` ) ( `1-2` ) ( `"open` ) ( `1 2` ) ( `nothing` ) ) INTO lv_text.
       cl_abap_unit_assert=>assert_true( act = zabaputil_cl_util_dmn_value=>from_string( lv_text )->is_null( )
                                         msg = lv_text ).
     ENDLOOP.

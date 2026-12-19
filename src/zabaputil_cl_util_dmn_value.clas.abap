@@ -510,7 +510,7 @@ CLASS zabaputil_cl_util_dmn_value IMPLEMENTATION.
         lv_number = lv_number && gv_text+gv_pos(1).
         gv_pos = gv_pos + 1.
       ENDWHILE.
-      IF lv_number IS INITIAL OR lv_number CN `0123456789.-+eE`.
+      IF lv_number IS INITIAL.
         RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error.
       ENDIF.
       result = number( CONV decfloat34( lv_number ) ).
