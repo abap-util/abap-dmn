@@ -79,7 +79,7 @@ CLASS zabaputil_cl_util_dmn_feel DEFINITION
     TYPES:
       BEGIN OF ty_s_node,
         "! literal, name, path, negate, binary, and, or, call, test_compare,
-        "! test_interval, test_equal, test_any, test_not, tests
+        "! test_interval, test_equal, test_not, tests
         kind    TYPE string,
         "! the operator, the name, the function, the text of a string
         text    TYPE string,
