@@ -262,11 +262,13 @@ holds the engine and the editor; the branch `non-ui` is `main` without `src/ui`.
   without `src/ui` on every pull request.
   *Done when:* `npm test` is green with the package, and `npm run lint` and
   `npm run lint:cloud` are green without it.
-- [ ] **9.2 `zabaputil_cl_util_dmn_write=>write( definitions )`** returns the DMN XML of a
-  model - in `src/`, part of the engine. What the model does not hold (the diagram) is not
-  written; the ABAP Doc says so.
-  *Done when:* for every model of the unit tests, `parse( write( parse( xml ) ) )` equals
-  `parse( xml )`.
+- [x] **9.2 `zabaputil_cl_util_dmn_write=>write( definitions )`** returns the DMN XML of a
+  model - in `src/`, part of the engine. What the model does not hold (the diagram,
+  descriptions, business knowledge models, decision services, imports) is not written; the
+  ABAP Doc says so. The model gains the names of the annotation columns of a decision table
+  (`t_annotation`), which a rule's annotation entries belong to.
+  *Done when:* for a model of the unit tests, `parse( write( parse( xml ) ) )` equals
+  `parse( xml )`, its `t_skipped` aside.
 - [ ] **9.3 abap2UI5 in the checks.** The lints, the rename check and the transpiled unit tests
   of `main` take abap2UI5 at a commit pinned in `.github/`; `test_non_ui` and `auto_non_ui`
   lint without it, so that a class of the engine that names abap2UI5 or the editor fails

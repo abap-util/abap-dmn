@@ -121,6 +121,8 @@ CLASS zabaputil_cl_util_dmn_model DEFINITION
         output_label TYPE string,
         t_input      TYPE ty_t_input,
         t_output     TYPE ty_t_output,
+        "! the names of the annotation columns, in their order
+        t_annotation TYPE string_table,
         t_rule       TYPE ty_t_rule,
       END OF ty_s_decision_table.
 

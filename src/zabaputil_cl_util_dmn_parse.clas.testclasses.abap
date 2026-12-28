@@ -182,6 +182,8 @@ CLASS ltcl_parse IMPLEMENTATION.
       exp = VALUE zabaputil_cl_util_dmn_model=>ty_t_output(
                 ( id = `out1` name = `Discount` type_ref = `number` default_output = `0` ) )
       act = ls_table-t_output ).
+    cl_abap_unit_assert=>assert_equals( exp = VALUE string_table( ( `Why` ) )
+                                        act = ls_table-t_annotation ).
 
   ENDMETHOD.
 

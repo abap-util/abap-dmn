@@ -196,6 +196,14 @@ Choices TODO.md left open, and what was taken.
   underscores, hyphens aside).
 - **One pull request for phases 0 to 3**, one commit per task in it - the owner reviews and
   merges the whole.
+- **The writer** (task 9.2): `write( )` builds the XML as text, escaping `&`, `<`, `>` and,
+  in an attribute, `"` itself - no system call. It writes what the model holds and nothing
+  else: a file read and written again loses its diagram, descriptions, business knowledge
+  models, decision services and imports. A decision whose expression the engine does not
+  know is written with an empty element of that name, a knowledge requirement with its
+  href - so that the decision still reports `UNSUPPORTED` instead of evaluating to something
+  else. The label of an input column is written only where it differs from the expression
+  (the parser fills a missing label with it).
 - **The editor is part of this repository** (task 9.1), not a repository of its own: one
   place for the engine and the app that changes its models. Who wants the engine without
   abap2UI5 installs the generated branch `non-ui`. `702` stays the downport of the whole of
