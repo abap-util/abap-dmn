@@ -73,6 +73,19 @@ engine.
   with its own test.
 - `npm run non_ui` removes `src/ui` in place, as the workflows do - never commit the result;
   restore `src/ui` with git afterwards.
+- **abap2UI5 is pinned in `.github/abap2ui5.json`**: a release and the commit of its tag.
+  `npm run deps` fetches that commit into `.deps/abap2UI5` (not committed), the folder the
+  abaplint configurations of `main` name as a dependency - without it abaplint clones
+  abap2UI5's default branch, and a check changes with it. The editor's unit tests run in the
+  transpiled abap2UI5 of the same release (`npm run unit:ui`). To move to a newer abap2UI5,
+  change the release and the commit together and run `npm test`.
+- **The engine is checked without abap2UI5** (`npm run lint:non_ui`,
+  `.github/abaplint/non_ui.jsonc`): the source outside `src/ui`, with no abap2UI5 among the
+  dependencies - a class of the engine that names the editor or `z2ui5_*` fails there. The
+  transpiled unit tests of the engine leave `src/ui` out for the same reason.
+- **The view is checked with the abap2UI5 linter** (`npm run lint:ui`, `abap2ui5lint.jsonc`):
+  against UI5 1.71, the oldest abap2UI5 runs on, rendered, and with the layout of the
+  view-builder chains (`chain-house-layout`).
 - The package is still empty; the tasks of phase 9 in TODO.md build the editor.
 
 ### Needed in technical-api
@@ -104,10 +117,14 @@ change.**
 ```bash
 npm ci
 npm run lint                  # Standard ABAP (v750)
+npm run deps                  # abap2UI5 at the commit of .github/abap2ui5.json, into .deps/
 npm run lint:cloud            # ABAP Cloud
+npm run lint:non_ui           # the engine alone, without src/ui and without abap2UI5
+npm run lint:ui               # the view of the editor: UI5 1.71, rendered, chain layout
 npm run rename                # the prefix swap: zabaputil_<type>_util_ -> znamespace_<type>_, 0 issues
-npm run auto_transpile        # ABAP -> JS
-npm run unit                  # the unit tests in Node.js
+npm run auto_transpile        # ABAP -> JS, the engine (src/ui is left out)
+npm run unit                  # the unit tests of the engine in Node.js
+npm run unit:ui               # the unit tests of the editor, in the transpiled abap2UI5
 npm test                      # all of the above
 npm run downport              # rewrites src/ to 7.02 syntax - never commit the result
 npm run non_ui                # removes src/ui, the editor - never commit the result
@@ -121,8 +138,10 @@ CI on every pull request and push to `main`: the lints for Standard ABAP and ABA
 twice (`test_unit`: as `main` ships and after the downport, linted at v702), `sync` and
 `tck` (the TCK, see below - it fails when fewer test cases pass than `.github/tck.json`
 records; a change that raises the number raises it there).
-`test_non_ui` lints the source without `src/ui` (Standard ABAP and ABAP Cloud): the engine
-stands without the editor.
+Every workflow that lints `main` runs `npm run deps` first.
+`test_non_ui` lints the source without `src/ui` and without abap2UI5 (`lint:non_ui`): the
+engine stands without the editor. `test_ui` runs the abap2UI5 linter and the unit tests of
+the editor.
 `auto_downport` pushes the downport to the branch `702` on every push to `main`, `ABAP_702`
 lints it. `auto_non_ui` pushes `main` without `src/ui` to the branch `non-ui` on every push
 to `main`. Every action is pinned to a commit sha with the tag as a comment.

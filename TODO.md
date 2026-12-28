@@ -269,10 +269,14 @@ holds the engine and the editor; the branch `non-ui` is `main` without `src/ui`.
   (`t_annotation`), which a rule's annotation entries belong to.
   *Done when:* for a model of the unit tests, `parse( write( parse( xml ) ) )` equals
   `parse( xml )`, its `t_skipped` aside.
-- [ ] **9.3 abap2UI5 in the checks.** The lints, the rename check and the transpiled unit tests
-  of `main` take abap2UI5 at a commit pinned in `.github/`; `test_non_ui` and `auto_non_ui`
-  lint without it, so that a class of the engine that names abap2UI5 or the editor fails
-  there. `LICENSES-THIRD-PARTY.txt` stays as it is - abap2UI5 is installed, not copied.
+- [x] **9.3 abap2UI5 in the checks.** The lints and the rename check of `main` take abap2UI5
+  at the commit pinned in `.github/abap2ui5.json` (`npm run deps`); the unit tests of the
+  editor run in the transpiled abap2UI5 of the same release (`npm run unit:ui`, the workflow
+  `test_ui`), its view goes through the abap2UI5 linter (`npm run lint:ui`). `test_non_ui`
+  and `auto_non_ui` lint without abap2UI5 (`npm run lint:non_ui`), so that a class of the
+  engine that names abap2UI5 or the editor fails there; the transpiled unit tests of the
+  engine leave `src/ui` out. `LICENSES-THIRD-PARTY.txt` stays as it is - abap2UI5 is
+  installed, not copied.
   *Done when:* a class in `src/ui` that implements `z2ui5_if_app` passes every check of `main`,
   and the same class in `src/` fails `test_non_ui`.
 - [ ] **9.4 The editor**, `zabaputil_cl_util_dmn_editor` in `src/ui`: load a DMN file, choose a

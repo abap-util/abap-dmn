@@ -1,7 +1,8 @@
 name: test_non_ui
 
-# The engine without the editor, as auto_non_ui pushes it to the branch
-# non-ui: a class outside src/ui that names a class of src/ui fails here.
+# The engine without the editor and without abap2UI5, as auto_non_ui pushes
+# it to the branch non-ui: a class outside src/ui that names a class of
+# src/ui or of abap2UI5 fails here.
 
 on:
   push:
@@ -26,5 +27,5 @@ jobs:
         node-version: '22'
     - run: npm ci
     - run: npm run non_ui
-    - run: npm run lint
-    - run: npm run lint:cloud
+    # no "npm run deps": abap2UI5 is not there, as on a system with the branch alone
+    - run: npm run lint:non_ui

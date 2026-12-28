@@ -28,8 +28,8 @@ jobs:
     - run: npm ci
     - run: npm run non_ui
 
-    - name: Run abaplint on the source without the editor
-      run: npm run lint
+    - name: Run abaplint on the source without the editor and without abap2UI5
+      run: npm run lint:non_ui
 
     - name: Push the source without the editor to the branch non-ui
       run: |
