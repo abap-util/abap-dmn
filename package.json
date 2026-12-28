@@ -14,6 +14,7 @@
   "scripts": {
     "cleanup": "rm -rf .github/abaplint/output",
     "downport": "abaplint --fix .github/abaplint/abap_702.jsonc",
+    "non_ui": "rm -rf src/ui",
     "auto_transpile": "rm -rf node/output node/downport && cp -r src node/downport && abap_transpile ./node/setup/abap_transpile.json",
     "unit": "node node/output/index.mjs",
     "rename": "abaplint .github/abaplint/rename.jsonc --rename",
