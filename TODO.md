@@ -39,21 +39,25 @@ without further questions.
 | Context | `zabaputil_cl_util_dmn_context` | Copy of the context class of abap-util/technical-api |
 | Exception | `zabaputil_cx_util_dmn_error` | Copy of the exception of abap-util/technical-api |
 | System | `zabaputil_cl_util_dmn_sys` | Only if needed: what technical-api lacks, until it has it - see `AGENTS.md` |
+| Writer | `zabaputil_cl_util_dmn_write` | The model into DMN XML (phase 9) |
+| Editor | `zabaputil_cl_util_dmn_editor` | The abap2UI5 app for decision tables, in `src/ui` (phase 9) |
 
 A class name has at most 30 characters. The prefix can be swapped as a whole later
 (`npm run rename` checks that every class still lints after the swap) - so build with these.
 
 ## Rules that hold for every task
 
-1. `main` is Standard ABAP from 7.50 on and ABAP Cloud; the branch `702` is generated. Never
-   commit to `702`, never commit downported source to `main`.
+1. `main` is Standard ABAP from 7.50 on and ABAP Cloud; the branches `702` and `non-ui` are
+   generated. Never commit to them, never commit downported source to `main`.
 2. Never `RETURNING` together with `EXPORTING` or `CHANGING` in one method.
 3. **No SAP API in the classes.** Everything system-specific - XML, the type of a data object -
    goes through `zabaputil_cl_util_dmn_context`. A method it lacks is added in technical-api
    first, with its test there, and then taken over; until then it lives in
    `zabaputil_cl_util_dmn_sys`, listed in `AGENTS.md` under "Needed in technical-api".
-4. **No dependency.** abapGit installs this repository alone. What is taken over is a renamed
-   copy, with its notice in `LICENSES-THIRD-PARTY.txt` in the same change.
+4. **No dependency** outside `src/ui`. abapGit installs the branch `non-ui` - `main` without
+   the editor - alone. What is taken over is a renamed copy, with its notice in
+   `LICENSES-THIRD-PARTY.txt` in the same change. Only the editor in `src/ui` needs abap2UI5,
+   and nothing outside `src/ui` names a class of `src/ui`.
 5. **The TCK is not committed.** It is downloaded at a pinned commit with the sha256 of its
    archive. The models of the unit tests are this repository's own, written for the test.
 6. **Behaviour comes from the specification, not from memory**: the grammar of FEEL, the hit
@@ -248,7 +252,40 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
 
 ## 9 - An editor
 
-- [ ] **9.1** An editor for decision tables in abap2UI5 lives in
-  [abap2UI5-addons/app-dmn-editor](https://github.com/abap2UI5-addons/app-dmn-editor), not
-  here. What it needs from this repository - writing a model back to XML - is added here as a
-  task when that repository asks for it.
+The editor for decision tables is an abap2UI5 app in the package `src/ui` of this repository
+(it was planned as a repository of its own, `app-dmn-editor`, which never held code). `main`
+holds the engine and the editor; the branch `non-ui` is `main` without `src/ui`.
+
+- [x] **9.1 The package and the branch.** The package `src/ui`; `npm run non_ui` removes it;
+  the workflow `auto_non_ui` pushes `main` without it to the branch `non-ui` on every push to
+  `main`, as `auto_downport` does for `702`; the workflow `test_non_ui` lints the source
+  without `src/ui` on every pull request.
+  *Done when:* `npm test` is green with the package, and `npm run lint` and
+  `npm run lint:cloud` are green without it.
+- [x] **9.2 `zabaputil_cl_util_dmn_write=>write( definitions )`** returns the DMN XML of a
+  model - in `src/`, part of the engine. What the model does not hold (the diagram,
+  descriptions, business knowledge models, decision services, imports) is not written; the
+  ABAP Doc says so. The model gains the names of the annotation columns of a decision table
+  (`t_annotation`), which a rule's annotation entries belong to.
+  *Done when:* for a model of the unit tests, `parse( write( parse( xml ) ) )` equals
+  `parse( xml )`, its `t_skipped` aside.
+- [x] **9.3 abap2UI5 in the checks.** The lints and the rename check of `main` take abap2UI5
+  at the commit pinned in `.github/abap2ui5.json` (`npm run deps`); the unit tests of the
+  editor run in the transpiled abap2UI5 of the same release (`npm run unit:ui`, the workflow
+  `test_ui`), its view goes through the abap2UI5 linter (`npm run lint:ui`). `test_non_ui`
+  and `auto_non_ui` lint without abap2UI5 (`npm run lint:non_ui`), so that a class of the
+  engine that names abap2UI5 or the editor fails there; the transpiled unit tests of the
+  engine leave `src/ui` out. `LICENSES-THIRD-PARTY.txt` stays as it is - abap2UI5 is
+  installed, not copied.
+  *Done when:* a class in `src/ui` that implements `z2ui5_if_app` passes every check of `main`,
+  and the same class in `src/` fails `test_non_ui`.
+- [x] **9.4 The editor**, `zabaputil_cl_util_dmn_editor` in `src/ui`: load a DMN file (or paste
+  its XML), choose a decision table, change the cells of its rules, add, remove and move
+  rules, set the hit policy and the aggregation, evaluate it with inputs typed in, download
+  the XML. It says what it does not keep (the diagram and whatever else the model of the
+  engine does not hold). The context copy gains the members the editor names (base64, data
+  URL), taken over with the vendor script, which now reads `src/ui` as well.
+  *Done when:* the app starts under the transpiled abap2UI5 with the model of the demo, a
+  changed cell changes the result of `evaluate( )`, and the downloaded file loads again.
+- [x] **9.5 README**: how to install `main` (abap2UI5 first) and `non-ui`, how to start the
+  editor, a picture of it.

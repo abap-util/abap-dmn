@@ -442,6 +442,9 @@ CLASS zabaputil_cl_util_dmn_parse IMPLEMENTATION.
           ls_output-default_output = child_text( index = lv_child
                                                  name  = `defaultOutputEntry` ).
           INSERT ls_output INTO TABLE result-t_output.
+        WHEN `annotation`.
+          INSERT attribute( index = lv_child
+                            name  = `name` ) INTO TABLE result-t_annotation.
         WHEN `rule`.
           CLEAR ls_rule.
           ls_rule-id = attribute( index = lv_child

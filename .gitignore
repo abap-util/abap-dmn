@@ -3,3 +3,4 @@ node_modules
 output
 .github/src
 tck
+.deps

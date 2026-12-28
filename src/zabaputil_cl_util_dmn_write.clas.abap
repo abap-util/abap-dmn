@@ -1,0 +1,387 @@
+"! <p class="shorttext synchronized">dmn - write a DMN file</p>
+"! The model (zabaputil_cl_util_dmn_model) into DMN XML - the way back of
+"! zabaputil_cl_util_dmn_parse. Only what the model holds is written: the
+"! diagram, descriptions, extension elements, business knowledge models,
+"! decision services and imports of the file a model was read from are
+"! not in it and so not in the XML. A decision whose expression the engine
+"! does not know keeps the element of that name, empty.
+CLASS zabaputil_cl_util_dmn_write DEFINITION
+  PUBLIC
+  FINAL
+  CREATE PRIVATE.
+
+  PUBLIC SECTION.
+
+    "! The DMN XML of a model, in the namespace of its version (DMN 1.5
+    "! when the model names none). Reading the result with
+    "! zabaputil_cl_util_dmn_parse=>parse( ) gives the model again, its
+    "! t_skipped aside. Never raises.
+    "! @parameter definitions | the model
+    "! @parameter result      | the DMN file as text
+    CLASS-METHODS write
+      IMPORTING
+        definitions   TYPE zabaputil_cl_util_dmn_model=>ty_s_definitions
+      RETURNING
+        VALUE(result) TYPE string.
+
+  PRIVATE SECTION.
+
+    DATA mv_xml  TYPE string.
+    DATA mt_item TYPE zabaputil_cl_util_dmn_model=>ty_t_item_definition.
+
+    METHODS line
+      IMPORTING
+        level TYPE i
+        text  TYPE string.
+
+    METHODS attribute
+      IMPORTING
+        name          TYPE string
+        value         TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+    METHODS xml_text
+      IMPORTING
+        val           TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
+    METHODS text_element
+      IMPORTING
+        level      TYPE i
+        name       TYPE string
+        value      TYPE string
+        attributes TYPE string OPTIONAL.
+
+    METHODS item_definitions
+      IMPORTING
+        level  TYPE i
+        parent TYPE string.
+
+    METHODS input_data
+      IMPORTING
+        input_data TYPE zabaputil_cl_util_dmn_model=>ty_s_input_data.
+
+    METHODS decision
+      IMPORTING
+        decision TYPE zabaputil_cl_util_dmn_model=>ty_s_decision.
+
+    METHODS decision_table
+      IMPORTING
+        table TYPE zabaputil_cl_util_dmn_model=>ty_s_decision_table.
+
+ENDCLASS.
+
+
+CLASS zabaputil_cl_util_dmn_write IMPLEMENTATION.
+
+  METHOD write.
+
+    DATA(lo_write) = NEW zabaputil_cl_util_dmn_write( ).
+    lo_write->mt_item = definitions-t_item_definition.
+
+    DATA(lv_namespace) = SWITCH string( definitions-version
+                           WHEN zabaputil_cl_util_dmn_model=>cs_version-v13
+                           THEN zabaputil_cl_util_dmn_parse=>cs_namespace-v13
+                           WHEN zabaputil_cl_util_dmn_model=>cs_version-v14
+                           THEN zabaputil_cl_util_dmn_parse=>cs_namespace-v14
+                           ELSE zabaputil_cl_util_dmn_parse=>cs_namespace-v15 ).
+
+    lo_write->line( level = 0
+                    text  = `<?xml version="1.0" encoding="UTF-8"?>` ).
+    lo_write->line( level = 0
+                    text  = |<definitions xmlns="{ lv_namespace }"| &&
+                            lo_write->attribute( name  = `id`
+                                                 value = definitions-id ) &&
+                            lo_write->attribute( name  = `name`
+                                                 value = definitions-name ) &&
+                            lo_write->attribute( name  = `namespace`
+                                                 value = definitions-namespace ) &&
+                            `>` ).
+
+    lo_write->item_definitions( level  = 1
+                                parent = `` ).
+    LOOP AT definitions-t_input_data INTO DATA(ls_input_data).
+      lo_write->input_data( ls_input_data ).
+    ENDLOOP.
+    LOOP AT definitions-t_decision INTO DATA(ls_decision).
+      lo_write->decision( ls_decision ).
+    ENDLOOP.
+
+    lo_write->line( level = 0
+                    text  = `</definitions>` ).
+    result = lo_write->mv_xml.
+
+  ENDMETHOD.
+
+  METHOD line.
+
+    mv_xml = mv_xml && repeat( val = ` `
+                               occ = level * 2 ) && text && |\n|.
+
+  ENDMETHOD.
+
+  METHOD attribute.
+
+    " name="value" with a blank in front; nothing for an empty value
+    IF value IS INITIAL.
+      RETURN.
+    ENDIF.
+    DATA(lv_value) = replace( val  = xml_text( value )
+                              sub  = `"`
+                              with = `&quot;`
+                              occ  = 0 ).
+    result = | { name }="{ lv_value }"|.
+
+  ENDMETHOD.
+
+  METHOD xml_text.
+
+    " & first: the other replacements write one
+    result = replace( val  = val
+                      sub  = `&`
+                      with = `&amp;`
+                      occ  = 0 ).
+    result = replace( val  = result
+                      sub  = `<`
+                      with = `&lt;`
+                      occ  = 0 ).
+    result = replace( val  = result
+                      sub  = `>`
+                      with = `&gt;`
+                      occ  = 0 ).
+
+  ENDMETHOD.
+
+  METHOD text_element.
+
+    " <name attributes><text>value</text></name>
+    line( level = level
+          text  = |<{ name }{ attributes }><text>{ xml_text( value ) }</text></{ name }>| ).
+
+  ENDMETHOD.
+
+  METHOD item_definitions.
+
+    " the item definitions of the model for an empty parent, else the
+    " components of the item definition (or component) with that path
+    DATA(lv_element) = COND string( WHEN parent IS INITIAL THEN `itemDefinition`
+                                    ELSE `itemComponent` ).
+
+    LOOP AT mt_item INTO DATA(ls_item) WHERE parent = parent.
+      line( level = level
+            text  = |<{ lv_element }| &&
+                    attribute( name  = `id`
+                               value = ls_item-id ) &&
+                    attribute( name  = `name`
+                               value = ls_item-name ) &&
+                    attribute( name  = `isCollection`
+                               value = COND #( WHEN ls_item-is_collection = abap_true THEN `true` ) ) &&
+                    `>` ).
+      IF ls_item-type_ref IS NOT INITIAL.
+        line( level = level + 1
+              text  = |<typeRef>{ xml_text( ls_item-type_ref ) }</typeRef>| ).
+      ENDIF.
+      IF ls_item-allowed_values IS NOT INITIAL.
+        text_element( level = level + 1
+                      name  = `allowedValues`
+                      value = ls_item-allowed_values ).
+      ENDIF.
+      item_definitions( level  = level + 1
+                        parent = COND #( WHEN parent IS INITIAL THEN ls_item-name
+                                         ELSE |{ parent }.{ ls_item-name }| ) ).
+      line( level = level
+            text  = |</{ lv_element }>| ).
+    ENDLOOP.
+
+  ENDMETHOD.
+
+  METHOD input_data.
+
+    line( level = 1
+          text  = `<inputData` &&
+                  attribute( name  = `id`
+                             value = input_data-id ) &&
+                  attribute( name  = `name`
+                             value = input_data-name ) &&
+                  `>` ).
+    line( level = 2
+          text  = `<variable` &&
+                  attribute( name  = `name`
+                             value = input_data-name ) &&
+                  attribute( name  = `typeRef`
+                             value = input_data-type_ref ) &&
+                  `/>` ).
+    line( level = 1
+          text  = `</inputData>` ).
+
+  ENDMETHOD.
+
+  METHOD decision.
+
+    line( level = 1
+          text  = `<decision` &&
+                  attribute( name  = `id`
+                             value = decision-id ) &&
+                  attribute( name  = `name`
+                             value = decision-name ) &&
+                  `>` ).
+    line( level = 2
+          text  = `<variable` &&
+                  attribute( name  = `name`
+                             value = decision-name ) &&
+                  attribute( name  = `typeRef`
+                             value = decision-type_ref ) &&
+                  `/>` ).
+
+    LOOP AT decision-t_required_decision INTO DATA(lv_id).
+      line( level = 2
+            text  = |<informationRequirement><requiredDecision| &&
+                    attribute( name  = `href`
+                               value = |#{ lv_id }| ) &&
+                    |/></informationRequirement>| ).
+    ENDLOOP.
+    LOOP AT decision-t_required_input INTO lv_id.
+      line( level = 2
+            text  = |<informationRequirement><requiredInput| &&
+                    attribute( name  = `href`
+                               value = |#{ lv_id }| ) &&
+                    |/></informationRequirement>| ).
+    ENDLOOP.
+    LOOP AT decision-t_required_knowledge INTO lv_id.
+      line( level = 2
+            text  = |<knowledgeRequirement><requiredKnowledge| &&
+                    attribute( name  = `href`
+                               value = |#{ lv_id }| ) &&
+                    |/></knowledgeRequirement>| ).
+    ENDLOOP.
+
+    CASE decision-kind.
+      WHEN zabaputil_cl_util_dmn_model=>cs_kind-none.
+        " a decision without an expression
+      WHEN zabaputil_cl_util_dmn_model=>cs_kind-literal.
+        text_element( level = 2
+                      name  = decision-kind
+                      value = decision-text ).
+      WHEN zabaputil_cl_util_dmn_model=>cs_kind-decision_table.
+        decision_table( decision-decision_table ).
+      WHEN OTHERS.
+        " an expression the model holds by its name only
+        line( level = 2
+              text  = |<{ decision-kind }/>| ).
+    ENDCASE.
+
+    line( level = 1
+          text  = `</decision>` ).
+
+  ENDMETHOD.
+
+  METHOD decision_table.
+
+    line( level = 2
+          text  = `<decisionTable` &&
+                  attribute( name  = `id`
+                             value = table-id ) &&
+                  attribute( name  = `hitPolicy`
+                             value = table-hit_policy ) &&
+                  attribute( name  = `aggregation`
+                             value = table-aggregation ) &&
+                  attribute( name  = `outputLabel`
+                             value = table-output_label ) &&
+                  `>` ).
+
+    LOOP AT table-t_input INTO DATA(ls_input).
+      " the parser fills a missing label with the expression: not written back
+      line( level = 3
+            text  = `<input` &&
+                    attribute( name  = `id`
+                               value = ls_input-id ) &&
+                    attribute( name  = `label`
+                               value = COND #( WHEN ls_input-label <> ls_input-expression THEN ls_input-label ) ) &&
+                    `>` ).
+      text_element( level      = 4
+                    name       = `inputExpression`
+                    value      = ls_input-expression
+                    attributes = attribute( name  = `typeRef`
+                                            value = ls_input-type_ref ) ).
+      IF ls_input-input_values IS NOT INITIAL.
+        text_element( level = 4
+                      name  = `inputValues`
+                      value = ls_input-input_values ).
+      ENDIF.
+      line( level = 3
+            text  = `</input>` ).
+    ENDLOOP.
+
+    LOOP AT table-t_output INTO DATA(ls_output).
+      DATA(lv_output) = `<output` &&
+                        attribute( name  = `id`
+                                   value = ls_output-id ) &&
+                        attribute( name  = `name`
+                                   value = ls_output-name ) &&
+                        attribute( name  = `label`
+                                   value = ls_output-label ) &&
+                        attribute( name  = `typeRef`
+                                   value = ls_output-type_ref ).
+      IF ls_output-output_values IS INITIAL AND ls_output-default_output IS INITIAL.
+        line( level = 3
+              text  = lv_output && `/>` ).
+        CONTINUE.
+      ENDIF.
+      line( level = 3
+            text  = lv_output && `>` ).
+      IF ls_output-output_values IS NOT INITIAL.
+        text_element( level = 4
+                      name  = `outputValues`
+                      value = ls_output-output_values ).
+      ENDIF.
+      IF ls_output-default_output IS NOT INITIAL.
+        text_element( level = 4
+                      name  = `defaultOutputEntry`
+                      value = ls_output-default_output ).
+      ENDIF.
+      line( level = 3
+            text  = `</output>` ).
+    ENDLOOP.
+
+    LOOP AT table-t_annotation INTO DATA(lv_annotation).
+      " the name is written even when empty: the column has to be there
+      line( level = 3
+            text  = |<annotation name="{ replace( val  = xml_text( lv_annotation )
+                                                  sub  = `"`
+                                                  with = `&quot;`
+                                                  occ  = 0 ) }"/>| ).
+    ENDLOOP.
+
+    LOOP AT table-t_rule INTO DATA(ls_rule).
+      line( level = 3
+            text  = `<rule` &&
+                    attribute( name  = `id`
+                               value = ls_rule-id ) &&
+                    `>` ).
+      LOOP AT ls_rule-t_input_entry INTO DATA(lv_entry).
+        text_element( level = 4
+                      name  = `inputEntry`
+                      value = lv_entry ).
+      ENDLOOP.
+      LOOP AT ls_rule-t_output_entry INTO lv_entry.
+        text_element( level = 4
+                      name  = `outputEntry`
+                      value = lv_entry ).
+      ENDLOOP.
+      LOOP AT ls_rule-t_annotation INTO lv_entry.
+        text_element( level = 4
+                      name  = `annotationEntry`
+                      value = lv_entry ).
+      ENDLOOP.
+      line( level = 3
+            text  = `</rule>` ).
+    ENDLOOP.
+
+    line( level = 2
+          text  = `</decisionTable>` ).
+
+  ENDMETHOD.
+
+ENDCLASS.
