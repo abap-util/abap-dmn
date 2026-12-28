@@ -108,13 +108,50 @@ repository. It is the only part that needs something installed first:
 `main` runs on ABAP Cloud and on Standard ABAP from 7.50 on. `non-ui` and `702` are generated
 from it on every push - install them, do not commit to them.
 
-> The package `src/ui` is still empty: the editor is phase 9 of [TODO.md](TODO.md). Until it
-> is built, `main` and `non-ui` differ by that package only.
+### Install
+
+With [abapGit](https://abapgit.org), into a package of your choice:
+
+- **The engine and the editor**: install [abap2UI5](https://github.com/abap2UI5/abap2UI5)
+  first, then the branch `main` of this repository (`702` on a release before 7.50).
+- **The engine alone**: the branch `non-ui`. Nothing has to be there before.
+
+## The editor
+
+![The editor: the rules of a decision table, inputs to try them with, and the result](docs/editor.png)
+
+Start it as any abap2UI5 app - `?app_start=` and the class name, appended to the URL of your
+abap2UI5 service:
+
+```
+https://<host>:<port>/sap/bc/<your_service>?app_start=zabaputil_cl_util_dmn_editor
+```
+
+- **Open file** loads a DMN file (versions 1.3 to 1.5); **XML** shows the model as XML and
+  takes one pasted in; **Example** brings the small discount model back.
+- The table shows one decision table: a row is a rule, a cell is the text of its input entry,
+  output entry or annotation - what the DMN file holds, in FEEL. Change the cells, add,
+  delete and move rules, set the hit policy and the aggregation. **Decision** chooses the
+  table when the model has more than one.
+- **Try it** evaluates the decision with the engine: type a FEEL literal for each input
+  (`"Business"`, `1500`, `true`), press **Evaluate**, and read the result, the decisions on
+  the way and the messages - a cell the engine cannot read shows there.
+- **Download** hands out the model as a DMN file.
+
+What it is not: a modeller. It does not add or change columns, decisions, input data or
+types, and it does not draw. It works on what the engine reads of a file, so a download is
+without the diagram, descriptions, business knowledge models, decision services and
+imports - a note above the table says so when a loaded file held one of them. Keep the
+original where those matter.
 
 ## Checked without an SAP system
 
 - abaplint at 7.50, as ABAP Cloud and downported to 7.02; the ABAP Unit tests under the
   transpiler.
+- The engine once more without the editor and without abap2UI5, as the branch `non-ui`
+  holds it.
+- The editor: its view against UI5 1.71 with the abap2UI5 linter, its ABAP Unit tests in the
+  transpiled abap2UI5 of the release in `.github/abap2ui5.json`.
 - **The DMN TCK** (Technology Compatibility Kit, [dmn-tck/tck](https://github.com/dmn-tck/tck),
   Apache 2.0) is the measure: its models and expected results, sorted by compliance level, run
   through the transpiled classes in a workflow on every pull request. Every test case is
@@ -154,7 +191,7 @@ compliant with any level of DMN.
 ## Not in scope
 
 - **A modeller** for the whole of DMN - the diagram, boxed expressions. Models are drawn
-  elsewhere; the editor of this repository (`src/ui`, phase 9) changes decision tables.
+  elsewhere; the editor of this repository (`src/ui`) changes the rules of decision tables.
 - **Storing models** in the system: where the XML comes from - a file, a table, a MIME object -
   is the caller's business.
 - **Reading data** from the database inside a decision: the caller hands the input in.
@@ -180,7 +217,7 @@ The numbers are those of [TODO.md](TODO.md).
    evaluated.
 8. **Documentation and a demo.**
 9. **An editor** for decision tables in abap2UI5, in the package `src/ui`; the branch
-   `non-ui` is `main` without it. *The package and the branch are built, the editor is not.*
+   `non-ui` is `main` without it. *Built.*
 
 ## Open questions
 

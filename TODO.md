@@ -287,5 +287,5 @@ holds the engine and the editor; the branch `non-ui` is `main` without `src/ui`.
   URL), taken over with the vendor script, which now reads `src/ui` as well.
   *Done when:* the app starts under the transpiled abap2UI5 with the model of the demo, a
   changed cell changes the result of `evaluate( )`, and the downloaded file loads again.
-- [ ] **9.5 README**: how to install `main` (abap2UI5 first) and `non-ui`, how to start the
+- [x] **9.5 README**: how to install `main` (abap2UI5 first) and `non-ui`, how to start the
   editor, a picture of it.
