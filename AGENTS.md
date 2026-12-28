@@ -49,7 +49,8 @@ are technical-api's, and this repository carries copies:
 - **The copies are never edited here.** A fix or a method the classes need is made in
   technical-api (with its test there) and taken over with
   `node .github/scripts/vendor-context.mjs <technical-api checkout>`: it keeps the members
-  the classes here and their tests name (`zabaputil_cl_util_dmn_context=>name`), the
+  the classes here - the editor in `src/ui` included - and their tests name
+  (`zabaputil_cl_util_dmn_context=>name`), the
   `class_constructor` and everything those name in turn, under the names of this
   repository. Then move `commit` in `.github/abap-util.json` to the technical-api commit
   they were taken from.
@@ -86,7 +87,15 @@ engine.
 - **The view is checked with the abap2UI5 linter** (`npm run lint:ui`, `abap2ui5lint.jsonc`):
   against UI5 1.71, the oldest abap2UI5 runs on, rendered, and with the layout of the
   view-builder chains (`chain-house-layout`).
-- The package is still empty; the tasks of phase 9 in TODO.md build the editor.
+- The editor is ONE class, `zabaputil_cl_util_dmn_editor`, built as the abap2UI5 guide for
+  apps says (one `IF`/`ELSEIF` chain in `main`, the view with `z2ui5_cl_ui5_view_builder`,
+  bound data public, everything else protected). It holds the model of the engine
+  (`ty_s_definitions`) and shows one decision table of it as rows of cells; what the user
+  types is put back into the model before anything reads it (`table_keep`). It evaluates
+  and downloads what `zabaputil_cl_util_dmn_write=>write( )` makes of that model - no logic
+  of the engine is repeated in the editor.
+- The editor reaches the system as the engine does: through `zabaputil_cl_util_dmn_context`
+  (base64, UTF-8), never through an SAP API or a utility class of abap2UI5.
 
 ### Needed in technical-api
 
@@ -227,6 +236,18 @@ Choices TODO.md left open, and what was taken.
   place for the engine and the app that changes its models. Who wants the engine without
   abap2UI5 installs the generated branch `non-ui`. `702` stays the downport of the whole of
   `main`, editor included - abap2UI5 runs on 7.02 as well.
+- **The editor** (task 9.4) changes the rules of decision tables and nothing else: the cells,
+  the order, the hit policy and the aggregation. Columns, decisions, input data and types
+  are not changed in it, and it does not make a new model - a modeller does that. It works
+  on the model of the engine, so a download holds what the writer writes: the note above the
+  table names what a loaded file held beyond that (the diagram, business knowledge models,
+  ...). A cell is a text and is not checked when typed; "Evaluate" shows what the engine
+  says about it, as messages. The columns of a table differ from model to model, so a row
+  carries its cells as tables (`T_INPUT/0/TEXT`) and the view is built again when another
+  table is shown. A file opened is limited to 7 MB of data URL (`cv_upload_max`).
+- **abap2UI5 is pinned to a release** (task 9.3), not to a commit of its `main`: the lint
+  reads the source at the commit of the tag, the unit tests of the editor run in the
+  package of the same release - both see the same framework.
 
 ## Pitfalls
 
@@ -242,6 +263,16 @@ What a green lint does not catch, found while building - check new code against 
   COMPARING table_line` fails at run time; the form without `COMPARING` does not.
 - **abaplint** cannot type a component of a method call's result in a chain
   (`parse( x )-t_decision[ 2 ]`): assign the result to a variable first.
+- **The transpiler** fails at run time on a table expression over an attribute of a method
+  call's result (`app( )->t_row[ 1 ]`): assign the reference to a variable first.
+- **The downport** declares an inline variable with the type it infers, and writes a type of
+  another class without the class (`ty_t_action` for `z2ui5_cl_ui5_test=>ty_t_action`) -
+  the 7.02 lint then does not know it. The tests of the editor therefore read
+  `response( )` as text instead of `actions( )` and `messages( )`.
+- **A toolbar of a newer UI5** is one tab stop, and the button of the file uploader has no
+  tab stop of its own there: the keyboard reaches the uploader through its file input. An
+  accessibility check that looks at the button alone reports it; a `Bar` instead of the
+  toolbar does not change that and loses buttons on UI5 1.71.
 
 ## The TCK
 

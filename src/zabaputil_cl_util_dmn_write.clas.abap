@@ -315,17 +315,22 @@ CLASS zabaputil_cl_util_dmn_write IMPLEMENTATION.
     ENDLOOP.
 
     LOOP AT table-t_output INTO DATA(ls_output).
+      DATA(lv_output) = `<output` &&
+                        attribute( name  = `id`
+                                   value = ls_output-id ) &&
+                        attribute( name  = `name`
+                                   value = ls_output-name ) &&
+                        attribute( name  = `label`
+                                   value = ls_output-label ) &&
+                        attribute( name  = `typeRef`
+                                   value = ls_output-type_ref ).
+      IF ls_output-output_values IS INITIAL AND ls_output-default_output IS INITIAL.
+        line( level = 3
+              text  = lv_output && `/>` ).
+        CONTINUE.
+      ENDIF.
       line( level = 3
-            text  = `<output` &&
-                    attribute( name  = `id`
-                               value = ls_output-id ) &&
-                    attribute( name  = `name`
-                               value = ls_output-name ) &&
-                    attribute( name  = `label`
-                               value = ls_output-label ) &&
-                    attribute( name  = `typeRef`
-                               value = ls_output-type_ref ) &&
-                    `>` ).
+            text  = lv_output && `>` ).
       IF ls_output-output_values IS NOT INITIAL.
         text_element( level = 4
                       name  = `outputValues`

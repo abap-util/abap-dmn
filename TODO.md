@@ -279,10 +279,12 @@ holds the engine and the editor; the branch `non-ui` is `main` without `src/ui`.
   installed, not copied.
   *Done when:* a class in `src/ui` that implements `z2ui5_if_app` passes every check of `main`,
   and the same class in `src/` fails `test_non_ui`.
-- [ ] **9.4 The editor**, `zabaputil_cl_util_dmn_editor` in `src/ui`: load a DMN file, choose a
-  decision table, change the cells of its rules, add, remove and move rules, set the hit
-  policy, evaluate it with inputs typed in, download the XML. It says what it does not keep
-  (the diagram).
+- [x] **9.4 The editor**, `zabaputil_cl_util_dmn_editor` in `src/ui`: load a DMN file (or paste
+  its XML), choose a decision table, change the cells of its rules, add, remove and move
+  rules, set the hit policy and the aggregation, evaluate it with inputs typed in, download
+  the XML. It says what it does not keep (the diagram and whatever else the model of the
+  engine does not hold). The context copy gains the members the editor names (base64, data
+  URL), taken over with the vendor script, which now reads `src/ui` as well.
   *Done when:* the app starts under the transpiled abap2UI5 with the model of the demo, a
   changed cell changes the result of `evaluate( )`, and the downloaded file loads again.
 - [ ] **9.5 README**: how to install `main` (abap2UI5 first) and `non-ui`, how to start the
