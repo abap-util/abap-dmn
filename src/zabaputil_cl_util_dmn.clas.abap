@@ -12,7 +12,7 @@ CLASS zabaputil_cl_util_dmn DEFINITION
   PUBLIC SECTION.
 
     "! The name of the package, for a caller that asks what is installed
-    CONSTANTS product TYPE string VALUE `abap-dmn`.
+    CONSTANTS product TYPE string VALUE `app-dmn`.
 
     "! An input as a name and a FEEL literal: "Business", 1500, true,
     "! date("2024-01-31"), null

@@ -64,7 +64,7 @@ CLASS ltcl_dmn IMPLEMENTATION.
 
   METHOD product.
 
-    cl_abap_unit_assert=>assert_equals( exp = `abap-dmn`
+    cl_abap_unit_assert=>assert_equals( exp = `app-dmn`
                                         act = zabaputil_cl_util_dmn=>product ).
 
   ENDMETHOD.
