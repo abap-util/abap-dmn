@@ -1,5 +1,5 @@
 {
-  "name": "abap-dmn",
+  "name": "app-dmn",
   "version": "1.0.0",
   "description": "Evaluate DMN decision tables and FEEL expressions purely in ABAP - business rules without BRFplus",
   "repository": {

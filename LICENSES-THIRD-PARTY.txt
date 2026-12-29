@@ -1,6 +1,6 @@
-Third-party work in abap-dmn.
+Third-party work in app-dmn.
 
-abap-dmn is licensed under the MIT License (see LICENSE). Where the work of
+app-dmn is licensed under the MIT License (see LICENSE). Where the work of
 others is in this repository - as code it was copied from, as a table, as a
 file - its notice and its licence are given here, in the same change that
 takes it over. What the classes are only checked with in a workflow (the

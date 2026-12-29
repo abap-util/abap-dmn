@@ -1,4 +1,4 @@
-# abap-dmn
+# app-dmn
 
 Evaluate DMN decision tables and FEEL expressions purely in ABAP – business rules without
 BRFplus.
