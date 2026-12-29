@@ -298,3 +298,6 @@ holds the engine and the editor; the branches `main-non-ui` and `702-non-ui` are
   without abap2UI5; `test_non_ui` runs it on every pull request.
   *Done when:* on a copy, the downport without `src/ui` lints with 0 issues at v702, and a
   class of `src/ui` copied into `src/` fails that lint.
+- [x] **9.7 The repository's new address.** The repository is `abap2UI5-addons/app-dmn` now;
+  `package.json` names the new address.
+  *Done when:* no file names the old address of the repository.
