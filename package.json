@@ -4,13 +4,13 @@
   "description": "Evaluate DMN decision tables and FEEL expressions purely in ABAP - business rules without BRFplus",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/abap-util/abap-dmn.git"
+    "url": "git+https://github.com/abap2UI5-addons/app-dmn.git"
   },
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/abap-util/abap-dmn/issues"
+    "url": "https://github.com/abap2UI5-addons/app-dmn/issues"
   },
-  "homepage": "https://github.com/abap-util/abap-dmn",
+  "homepage": "https://github.com/abap2UI5-addons/app-dmn",
   "scripts": {
     "cleanup": "rm -rf .github/abaplint/output",
     "downport": "abaplint --fix .github/abaplint/abap_702.jsonc",
