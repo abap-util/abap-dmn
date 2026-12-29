@@ -102,10 +102,11 @@ repository. It is the only part that needs something installed first:
 | Branch | Holds | Needs |
 | --- | --- | --- |
 | `main` | The engine and the editor | abap2UI5 for the editor |
-| `non-ui` | The engine alone - `main` without `src/ui` | Nothing: abapGit installs it alone |
 | `702` | `main` downported to 7.02 | As `main` |
+| `main-non-ui` | The engine alone - `main` without `src/ui` | Nothing: abapGit installs it alone |
+| `702-non-ui` | The engine alone, downported - `702` without `src/ui` | Nothing: abapGit installs it alone |
 
-`main` runs on ABAP Cloud and on Standard ABAP from 7.50 on. `non-ui` and `702` are generated
+`main` runs on ABAP Cloud and on Standard ABAP from 7.50 on. The other three are generated
 from it on every push - install them, do not commit to them.
 
 ### Install
@@ -114,7 +115,8 @@ With [abapGit](https://abapgit.org), into a package of your choice:
 
 - **The engine and the editor**: install [abap2UI5](https://github.com/abap2UI5/abap2UI5)
   first, then the branch `main` of this repository (`702` on a release before 7.50).
-- **The engine alone**: the branch `non-ui`. Nothing has to be there before.
+- **The engine alone**: the branch `main-non-ui` (`702-non-ui` on a release before 7.50).
+  Nothing has to be there before.
 
 ## The editor
 
@@ -148,8 +150,8 @@ original where those matter.
 
 - abaplint at 7.50, as ABAP Cloud and downported to 7.02; the ABAP Unit tests under the
   transpiler.
-- The engine once more without the editor and without abap2UI5, as the branch `non-ui`
-  holds it.
+- The engine once more without the editor and without abap2UI5, as the branches
+  `main-non-ui` and `702-non-ui` hold it.
 - The editor: its view against UI5 1.71 with the abap2UI5 linter, its ABAP Unit tests in the
   transpiled abap2UI5 of the release in `.github/abap2ui5.json`.
 - **The DMN TCK** (Technology Compatibility Kit, [dmn-tck/tck](https://github.com/dmn-tck/tck),
@@ -216,8 +218,8 @@ The numbers are those of [TODO.md](TODO.md).
 7. **A validator**: what a model uses that the engine does not support, before it is
    evaluated.
 8. **Documentation and a demo.**
-9. **An editor** for decision tables in abap2UI5, in the package `src/ui`; the branch
-   `non-ui` is `main` without it. *Built.*
+9. **An editor** for decision tables in abap2UI5, in the package `src/ui`; the branches
+   `main-non-ui` and `702-non-ui` are `main` and `702` without it. *Built.*
 
 ## Open questions
 

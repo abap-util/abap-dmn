@@ -47,15 +47,16 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
 
 ## Rules that hold for every task
 
-1. `main` is Standard ABAP from 7.50 on and ABAP Cloud; the branches `702` and `non-ui` are
-   generated. Never commit to them, never commit downported source to `main`.
+1. `main` is Standard ABAP from 7.50 on and ABAP Cloud; the branches `702`, `main-non-ui`
+   and `702-non-ui` are generated. Never commit to them, never commit downported source to
+   `main`.
 2. Never `RETURNING` together with `EXPORTING` or `CHANGING` in one method.
 3. **No SAP API in the classes.** Everything system-specific - XML, the type of a data object -
    goes through `zabaputil_cl_util_dmn_context`. A method it lacks is added in technical-api
    first, with its test there, and then taken over; until then it lives in
    `zabaputil_cl_util_dmn_sys`, listed in `AGENTS.md` under "Needed in technical-api".
-4. **No dependency** outside `src/ui`. abapGit installs the branch `non-ui` - `main` without
-   the editor - alone. What is taken over is a renamed copy, with its notice in
+4. **No dependency** outside `src/ui`. abapGit installs the branches `main-non-ui` and
+   `702-non-ui` - `main` and `702` without the editor - alone. What is taken over is a renamed copy, with its notice in
    `LICENSES-THIRD-PARTY.txt` in the same change. Only the editor in `src/ui` needs abap2UI5,
    and nothing outside `src/ui` names a class of `src/ui`.
 5. **The TCK is not committed.** It is downloaded at a pinned commit with the sha256 of its
@@ -254,7 +255,8 @@ A class name has at most 30 characters. The prefix can be swapped as a whole lat
 
 The editor for decision tables is an abap2UI5 app in the package `src/ui` of this repository
 (it was planned as a repository of its own, `app-dmn-editor`, which never held code). `main`
-holds the engine and the editor; the branch `non-ui` is `main` without `src/ui`.
+holds the engine and the editor; the branches `main-non-ui` and `702-non-ui` are `main` and
+`702` without `src/ui` (task 9.6; one branch `non-ui` until then).
 
 - [x] **9.1 The package and the branch.** The package `src/ui`; `npm run non_ui` removes it;
   the workflow `auto_non_ui` pushes `main` without it to the branch `non-ui` on every push to
@@ -289,3 +291,10 @@ holds the engine and the editor; the branch `non-ui` is `main` without `src/ui`.
   changed cell changes the result of `evaluate( )`, and the downloaded file loads again.
 - [x] **9.5 README**: how to install `main` (abap2UI5 first) and `non-ui`, how to start the
   editor, a picture of it.
+- [x] **9.6 A branch without the editor for each release line.** `main-non-ui` is `main`
+  without `src/ui` (the branch `non-ui` of task 9.1 under its new name, pushed by
+  `auto_non_ui`); `702-non-ui` is `702` without `src/ui`, pushed by `auto_downport` right
+  after `702`. `npm run lint:non_ui_702` lints downported source without `src/ui` and
+  without abap2UI5; `test_non_ui` runs it on every pull request.
+  *Done when:* on a copy, the downport without `src/ui` lints with 0 issues at v702, and a
+  class of `src/ui` copied into `src/` fails that lint.
