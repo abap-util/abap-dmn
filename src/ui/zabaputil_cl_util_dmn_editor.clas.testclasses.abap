@@ -1,8 +1,11 @@
+" The editor driven through the framework by z2ui5_cl_frontend_sim of
+" abap2UI5/headless-frontend. Every roundtrip of the simulator saves the app
+" as a draft in the framework's draft table, hence the risk level.
 CLASS ltcl_editor DEFINITION FINAL
-  FOR TESTING RISK LEVEL HARMLESS DURATION SHORT.
+  FOR TESTING RISK LEVEL DANGEROUS DURATION SHORT.
 
   PRIVATE SECTION.
-    DATA mo_test TYPE REF TO z2ui5_cl_ui5_test.
+    DATA mo_test TYPE REF TO z2ui5_cl_frontend_sim.
 
     METHODS setup.
 
@@ -43,14 +46,14 @@ CLASS ltcl_editor IMPLEMENTATION.
 
   METHOD setup.
 
-    mo_test = z2ui5_cl_ui5_test=>start( NEW zabaputil_cl_util_dmn_editor( ) ).
+    mo_test = z2ui5_cl_frontend_sim=>start_instance( NEW zabaputil_cl_util_dmn_editor( ) ).
 
   ENDMETHOD.
 
   METHOD app.
 
     " the instance of the last roundtrip - an older one is a dead copy
-    result = CAST #( mo_test->app( ) ).
+    result = CAST #( mo_test->get_app_instance( ) ).
 
   ENDMETHOD.
 
@@ -88,9 +91,9 @@ CLASS ltcl_editor IMPLEMENTATION.
 
   METHOD downloaded.
 
-    " the response is read as text: the table types of the harness have no
+    " the response is read as text: the table types of the simulator have no
     " form the 7.02 lint of this repository can read
-    DATA(lv_response) = mo_test->response( ).
+    DATA(lv_response) = mo_test->get_response_json( ).
     DATA(lv_prefix) = `data:application/xml;base64,`.
 
     cl_abap_unit_assert=>assert_true( xsdbool( lv_response CS z2ui5_if_client=>cs_event-download_b64_file
@@ -117,21 +120,22 @@ CLASS ltcl_editor IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( exp = `large orders`
                                         act = lo_app->t_row[ 1 ]-t_annotation[ 1 ]-text ).
     cl_abap_unit_assert=>assert_false( lo_app->note_visible ).
-    cl_abap_unit_assert=>assert_true( xsdbool( mo_test->view_xml( ) CS `When Customer`
-                                           AND mo_test->view_xml( ) CS `Then Discount` ) ).
+    DATA(lv_view) = mo_test->get_view( z2ui5_if_client=>cs_view-main ).
+    cl_abap_unit_assert=>assert_true( xsdbool( lv_view CS `When Customer`
+                                           AND lv_view CS `Then Discount` ) ).
 
   ENDMETHOD.
 
   METHOD evaluates_a_changed_cell.
 
-    mo_test->event( `EVALUATE` ).
+    mo_test->click( `EVALUATE` ).
     cl_abap_unit_assert=>assert_equals( exp = `0.1`
                                         act = app( )->result ).
     cl_abap_unit_assert=>assert_initial( app( )->t_message ).
 
     " the user types another discount into the first rule
-    mo_test->set_model( path = `/T_ROW/0/T_OUTPUT/0/TEXT`
-                        val  = `0.25` )->event( `EVALUATE` ).
+    mo_test->set_value( name  = `/T_ROW/0/T_OUTPUT/0/TEXT`
+                        value = `0.25` )->click( `EVALUATE` ).
 
     cl_abap_unit_assert=>assert_equals( exp = `0.25`
                                         act = app( )->result ).
@@ -140,8 +144,8 @@ CLASS ltcl_editor IMPLEMENTATION.
       act = app( )->t_result ).
 
     " and other inputs
-    mo_test->set_model( path = `/T_TEST/0/VALUE`
-                        val  = `"Private"` )->event( `EVALUATE` ).
+    mo_test->set_value( name  = `/T_TEST/0/VALUE`
+                        value = `"Private"` )->click( `EVALUATE` ).
     cl_abap_unit_assert=>assert_equals( exp = `0`
                                         act = app( )->result ).
 
@@ -149,8 +153,8 @@ CLASS ltcl_editor IMPLEMENTATION.
 
   METHOD messages_of_a_bad_cell.
 
-    mo_test->set_model( path = `/T_ROW/0/T_OUTPUT/0/TEXT`
-                        val  = `1 +` )->event( `EVALUATE` ).
+    mo_test->set_value( name  = `/T_ROW/0/T_OUTPUT/0/TEXT`
+                        value = `1 +` )->click( `EVALUATE` ).
 
     " a table expression on the result of a method call does not transpile
     DATA(lo_app) = app( ).
@@ -163,7 +167,7 @@ CLASS ltcl_editor IMPLEMENTATION.
 
   METHOD adds_a_rule.
 
-    mo_test->event( `RULE_ADD` ).
+    mo_test->click( `RULE_ADD` ).
 
     DATA(lo_app) = app( ).
     cl_abap_unit_assert=>assert_equals( exp = 4
@@ -182,8 +186,8 @@ CLASS ltcl_editor IMPLEMENTATION.
   METHOD moves_and_deletes_rules.
 
     " a cell typed before the move goes with its rule
-    mo_test->set_model( path = `/T_ROW/2/T_OUTPUT/0/TEXT`
-                        val  = `0.01` )->event( val   = `RULE_UP`
+    mo_test->set_value( name  = `/T_ROW/2/T_OUTPUT/0/TEXT`
+                        value = `0.01` )->click( event = `RULE_UP`
                                                 t_arg = VALUE #( ( `3` ) ) ).
     DATA(lo_app) = app( ).
     cl_abap_unit_assert=>assert_equals( exp = `r3`
@@ -193,22 +197,22 @@ CLASS ltcl_editor IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( exp = 2
                                         act = lo_app->t_row[ 2 ]-rule ).
 
-    mo_test->event( val   = `RULE_DOWN`
+    mo_test->click( event = `RULE_DOWN`
                     t_arg = VALUE #( ( `1` ) ) ).
     lo_app = app( ).
     cl_abap_unit_assert=>assert_equals( exp = `r1`
                                         act = lo_app->t_row[ 2 ]-id ).
 
     " the first rule cannot go further up, the last not further down
-    mo_test->event( val   = `RULE_UP`
+    mo_test->click( event = `RULE_UP`
                     t_arg = VALUE #( ( `1` ) ) ).
-    mo_test->event( val   = `RULE_DOWN`
+    mo_test->click( event = `RULE_DOWN`
                     t_arg = VALUE #( ( `3` ) ) ).
     lo_app = app( ).
     cl_abap_unit_assert=>assert_equals( exp = `r3`
                                         act = lo_app->t_row[ 1 ]-id ).
 
-    mo_test->event( val   = `RULE_DELETE`
+    mo_test->click( event = `RULE_DELETE`
                     t_arg = VALUE #( ( `1` ) ) ).
     lo_app = app( ).
     cl_abap_unit_assert=>assert_equals( exp = 2
@@ -222,23 +226,25 @@ CLASS ltcl_editor IMPLEMENTATION.
 
   METHOD keeps_the_hit_policy.
 
-    mo_test->set_model( path = `/HIT_POLICY`
-                        val  = `COLLECT` ).
-    mo_test->set_model( path = `/AGGREGATION`
-                        val  = `SUM` )->event( `SOURCE` ).
+    mo_test->set_value( name  = `/HIT_POLICY`
+                        value = `COLLECT` ).
+    mo_test->set_value( name  = `/AGGREGATION`
+                        value = `SUM` )->click( `SOURCE` ).
     cl_abap_unit_assert=>assert_true( xsdbool( app( )->source CS `hitPolicy="COLLECT" aggregation="SUM"` ) ).
 
-    " an aggregation belongs to COLLECT only
-    mo_test->set_model( path = `/HIT_POLICY`
-                        val  = `FIRST` )->event( `SOURCE` ).
+    " an aggregation belongs to COLLECT only - the dialog is closed first, as
+    " its Close button does in the browser, so that the edit is one of the page
+    mo_test->close_layer( z2ui5_if_client=>cs_view-popup ).
+    mo_test->set_value( name  = `/HIT_POLICY`
+                        value = `FIRST` )->click( `SOURCE` ).
     cl_abap_unit_assert=>assert_true( xsdbool( app( )->source CS `hitPolicy="FIRST">` ) ).
 
   ENDMETHOD.
 
   METHOD downloads_the_file.
 
-    mo_test->set_model( path = `/T_ROW/0/T_OUTPUT/0/TEXT`
-                        val  = `0.25` )->event( `DOWNLOAD` ).
+    mo_test->set_value( name  = `/T_ROW/0/T_OUTPUT/0/TEXT`
+                        value = `0.25` )->click( `DOWNLOAD` ).
 
     " declared: the downport writes the inferred type without its class
     DATA(lv_uri) = downloaded( `discount.dmn` ).
@@ -257,12 +263,12 @@ CLASS ltcl_editor IMPLEMENTATION.
 
   METHOD loads_the_xml_of_the_dialog.
 
-    mo_test->event( `SOURCE` ).
-    cl_abap_unit_assert=>assert_true( xsdbool( mo_test->popup_xml( ) CS `Load this XML` ) ).
+    mo_test->click( `SOURCE` ).
+    cl_abap_unit_assert=>assert_true( xsdbool( mo_test->get_popup( ) CS `Load this XML` ) ).
     cl_abap_unit_assert=>assert_true( xsdbool( app( )->source CS `<decisionTable` ) ).
 
-    mo_test->set_model( path = `/SOURCE`
-                        val  = two_tables( ) )->event( `SOURCE_APPLY` ).
+    mo_test->set_value( name  = `/SOURCE`
+                        value = two_tables( ) )->click( `SOURCE_APPLY` ).
 
     DATA(lo_app) = app( ).
     cl_abap_unit_assert=>assert_equals(
@@ -279,37 +285,37 @@ CLASS ltcl_editor IMPLEMENTATION.
     cl_abap_unit_assert=>assert_true( lo_app->note_visible ).
     cl_abap_unit_assert=>assert_true( xsdbool( lo_app->note CS `the diagram`
                                            AND lo_app->note CS `businessKnowledgeModel` ) ).
-    cl_abap_unit_assert=>assert_true( xsdbool( mo_test->view_xml( ) CS `When Country` ) ).
+    cl_abap_unit_assert=>assert_true( xsdbool( mo_test->get_view( z2ui5_if_client=>cs_view-main ) CS `When Country` ) ).
 
   ENDMETHOD.
 
   METHOD switches_the_decision.
 
-    mo_test->event( `SOURCE` ).
-    mo_test->set_model( path = `/SOURCE`
-                        val  = two_tables( ) )->event( `SOURCE_APPLY` ).
+    mo_test->click( `SOURCE` ).
+    mo_test->set_value( name  = `/SOURCE`
+                        value = two_tables( ) )->click( `SOURCE_APPLY` ).
 
     " a cell of the first table, then the second table chosen: the Select
     " has written the new key when the event arrives
-    mo_test->set_model( path = `/T_ROW/1/T_OUTPUT/0/TEXT`
-                        val  = `"far"` ).
-    mo_test->set_model( path = `/DECISION_KEY`
-                        val  = `2` )->event( `DECISION` ).
+    mo_test->set_value( name  = `/T_ROW/1/T_OUTPUT/0/TEXT`
+                        value = `"far"` ).
+    mo_test->set_value( name  = `/DECISION_KEY`
+                        value = `2` )->click( `DECISION` ).
 
     DATA(lo_app) = app( ).
     cl_abap_unit_assert=>assert_equals( exp = 3
                                         act = lines( lo_app->t_row ) ).
     cl_abap_unit_assert=>assert_equals( exp = `UNIQUE`
                                         act = lo_app->hit_policy ).
-    cl_abap_unit_assert=>assert_true( xsdbool( mo_test->view_xml( ) CS `When Weight` ) ).
+    cl_abap_unit_assert=>assert_true( xsdbool( mo_test->get_view( z2ui5_if_client=>cs_view-main ) CS `When Weight` ) ).
 
     " the cell of the first table was kept: Cost sees the new zone
-    mo_test->set_model( path = `/T_ROW/1/T_INPUT/0/TEXT`
-                        val  = `"far"` ).
-    mo_test->set_model( path = `/T_TEST/0/VALUE`
-                        val  = `"FR"` ).
-    mo_test->set_model( path = `/T_TEST/1/VALUE`
-                        val  = `3` )->event( `EVALUATE` ).
+    mo_test->set_value( name  = `/T_ROW/1/T_INPUT/0/TEXT`
+                        value = `"far"` ).
+    mo_test->set_value( name  = `/T_TEST/0/VALUE`
+                        value = `"FR"` ).
+    mo_test->set_value( name  = `/T_TEST/1/VALUE`
+                        value = `3` )->click( `EVALUATE` ).
     lo_app = app( ).
     cl_abap_unit_assert=>assert_equals( exp = `15`
                                         act = lo_app->result ).
@@ -318,8 +324,8 @@ CLASS ltcl_editor IMPLEMENTATION.
                                                              ( name = `Cost` value = `15` ) )
       act = lo_app->t_result ).
 
-    mo_test->set_model( path = `/DECISION_KEY`
-                        val  = `1` )->event( `DECISION` ).
+    mo_test->set_value( name  = `/DECISION_KEY`
+                        value = `1` )->click( `DECISION` ).
     lo_app = app( ).
     cl_abap_unit_assert=>assert_equals( exp = `"far"`
                                         act = lo_app->t_row[ 2 ]-t_output[ 1 ]-text ).
@@ -332,10 +338,10 @@ CLASS ltcl_editor IMPLEMENTATION.
                    zabaputil_cl_util_dmn_context=>conv_encode_x_base64(
                        zabaputil_cl_util_dmn_context=>conv_get_xstring_by_string( two_tables( ) ) ).
 
-    mo_test->set_model( path = `/UPLOAD`
-                        val  = lv_uri ).
-    mo_test->set_model( path = `/UPLOAD_NAME`
-                        val  = `shipping.dmn` )->event( `UPLOAD` ).
+    mo_test->set_value( name  = `/UPLOAD`
+                        value = lv_uri ).
+    mo_test->set_value( name  = `/UPLOAD_NAME`
+                        value = `shipping.dmn` )->click( `UPLOAD` ).
 
     DATA(lo_app) = app( ).
     cl_abap_unit_assert=>assert_equals( exp = 2
@@ -343,20 +349,20 @@ CLASS ltcl_editor IMPLEMENTATION.
     cl_abap_unit_assert=>assert_initial( lo_app->upload ).
 
     " the download carries the name of the file opened
-    mo_test->event( `DOWNLOAD` ).
+    mo_test->click( `DOWNLOAD` ).
     cl_abap_unit_assert=>assert_not_initial( downloaded( `shipping.dmn` ) ).
 
   ENDMETHOD.
 
   METHOD refuses_what_is_no_model.
 
-    mo_test->event( `SOURCE` ).
-    mo_test->set_model( path = `/SOURCE`
-                        val  = `<html><body>no model</body></html>` )->event( `SOURCE_APPLY` ).
+    mo_test->click( `SOURCE` ).
+    mo_test->set_value( name  = `/SOURCE`
+                        value = `<html><body>no model</body></html>` )->click( `SOURCE_APPLY` ).
 
     " an error box (the response is read as text: the table types of the
-    " harness have no form the 7.02 lint of this repository can read)
-    DATA(lv_response) = mo_test->response( ).
+    " simulator have no form the 7.02 lint of this repository can read)
+    DATA(lv_response) = mo_test->get_response_json( ).
     cl_abap_unit_assert=>assert_true( xsdbool( lv_response CS `"MESSAGE_BOX","error"` ) ).
     " the model shown stays
     cl_abap_unit_assert=>assert_equals( exp = 3
@@ -366,12 +372,12 @@ CLASS ltcl_editor IMPLEMENTATION.
 
   METHOD example_again.
 
-    mo_test->event( val   = `RULE_DELETE`
+    mo_test->click( event = `RULE_DELETE`
                     t_arg = VALUE #( ( `1` ) ) ).
     cl_abap_unit_assert=>assert_equals( exp = 2
                                         act = lines( app( )->t_row ) ).
 
-    mo_test->event( `EXAMPLE` ).
+    mo_test->click( `EXAMPLE` ).
 
     cl_abap_unit_assert=>assert_equals( exp = 3
                                         act = lines( app( )->t_row ) ).

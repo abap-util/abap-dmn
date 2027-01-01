@@ -87,6 +87,16 @@ engine.
   abap2UI5's default branch, and a check changes with it. The editor's unit tests run in the
   transpiled abap2UI5 of the same release (`npm run unit:ui`). To move to a newer abap2UI5,
   change the release and the commit together and run `npm test`.
+- **headless-frontend is pinned in `.github/headless-frontend.json`**: the commit of
+  abap2UI5/headless-frontend whose simulator (`z2ui5_cl_frontend_sim`) the editor's tests
+  drive it with (`start_instance( )`, `set_value( )`, `click( )`, `get_app_instance( )`).
+  `npm run deps` fetches it into `.deps/headless-frontend` beside abap2UI5, the abaplint
+  configurations of `main` name the folder as a dependency, and `npm run unit:ui` deploys
+  its classes beside `src/` (its own tests are not run). It needs abap2UI5 1.152.0 or later;
+  to move on, change the commit and run `npm test`. In a system it is installed beside
+  abap2UI5 - without it the test include of the editor does not compile. The simulator saves
+  the app as a draft in the framework's draft table on every roundtrip, so the test class is
+  `RISK LEVEL DANGEROUS`.
 - **The engine is checked without abap2UI5** (`npm run lint:non_ui`,
   `.github/abaplint/non_ui.jsonc`): the source outside `src/ui`, with no abap2UI5 among the
   dependencies - a class of the engine that names the editor or `z2ui5_*` fails there. The
@@ -136,7 +146,7 @@ change.**
 ```bash
 npm ci
 npm run lint                  # Standard ABAP (v750)
-npm run deps                  # abap2UI5 at the commit of .github/abap2ui5.json, into .deps/
+npm run deps                  # abap2UI5 and headless-frontend at their pinned commits, into .deps/
 npm run lint:cloud            # ABAP Cloud
 npm run lint:non_ui           # the engine alone, without src/ui and without abap2UI5
 npm run lint:non_ui_702       # the same at 7.02 - on a copy, after the downport and non_ui
@@ -144,7 +154,7 @@ npm run lint:ui               # the view of the editor: UI5 1.71, rendered, chai
 npm run rename                # the prefix swap: zabaputil_<type>_util_ -> znamespace_<type>_, 0 issues
 npm run auto_transpile        # ABAP -> JS, the engine (src/ui is left out)
 npm run unit                  # the unit tests of the engine in Node.js
-npm run unit:ui               # the unit tests of the editor, in the transpiled abap2UI5
+npm run unit:ui               # the unit tests of the editor, in the transpiled abap2UI5, with the simulator
 npm test                      # all of the above
 npm run downport              # rewrites src/ to 7.02 syntax - never commit the result
 npm run non_ui                # removes src/ui, the editor - never commit the result
@@ -284,10 +294,11 @@ What a green lint does not catch, found while building - check new code against 
   (`parse( x )-t_decision[ 2 ]`): assign the result to a variable first.
 - **The transpiler** fails at run time on a table expression over an attribute of a method
   call's result (`app( )->t_row[ 1 ]`): assign the reference to a variable first.
-- **The downport** declares an inline variable with the type it infers, and writes a type of
-  another class without the class (`ty_t_action` for `z2ui5_cl_ui5_test=>ty_t_action`) -
-  the 7.02 lint then does not know it. The tests of the editor therefore read
-  `response( )` as text instead of `actions( )` and `messages( )`.
+- **The downport** declares an inline variable with the type it infers
+  (`z2ui5_cl_frontend_sim=>ty_t_action` for the result of `get_actions( )`), and the 7.02
+  lint, which reads the simulator as its `main` ships it, does not find that type. The tests
+  of the editor therefore read `get_response_json( )` as text instead of `get_actions( )`
+  and `get_messages( )`.
 - **A toolbar of a newer UI5** is one tab stop, and the button of the file uploader has no
   tab stop of its own there: the keyboard reaches the uploader through its file input. An
   accessibility check that looks at the button alone reports it; a `Bar` instead of the

@@ -97,11 +97,14 @@ trimmed to what is needed. The engine - everything outside `src/ui` - needs noth
 
 The editor for decision tables is an abap2UI5 app and gets the package `src/ui` of this
 repository. It is the only part that needs something installed first:
-[abap2UI5](https://github.com/abap2UI5/abap2UI5). The engine never names the editor.
+[abap2UI5](https://github.com/abap2UI5/abap2UI5), which it runs on, and
+[headless-frontend](https://github.com/abap2UI5/headless-frontend), whose simulator
+`z2ui5_cl_frontend_sim` its unit tests drive it with - without it the test include of the
+editor does not compile. The engine never names the editor.
 
 | Branch | Holds | Needs |
 | --- | --- | --- |
-| `main` | The engine and the editor | abap2UI5 for the editor |
+| `main` | The engine and the editor | abap2UI5 for the editor, headless-frontend for its unit tests |
 | `702` | `main` downported to 7.02 | As `main` |
 | `main-non-ui` | The engine alone - `main` without `src/ui` | Nothing: abapGit installs it alone |
 | `702-non-ui` | The engine alone, downported - `702` without `src/ui` | Nothing: abapGit installs it alone |
@@ -114,7 +117,9 @@ from it on every push - install them, do not commit to them.
 With [abapGit](https://abapgit.org), into a package of your choice:
 
 - **The engine and the editor**: install [abap2UI5](https://github.com/abap2UI5/abap2UI5)
-  first, then the branch `main` of this repository (`702` on a release before 7.50).
+  1.152.0 or later and [headless-frontend](https://github.com/abap2UI5/headless-frontend)
+  first, then the branch `main` of this repository (the branches `702` of all three on a
+  release before 7.50).
 - **The engine alone**: the branch `main-non-ui` (`702-non-ui` on a release before 7.50).
   Nothing has to be there before.
 
@@ -153,7 +158,8 @@ original where those matter.
 - The engine once more without the editor and without abap2UI5, as the branches
   `main-non-ui` and `702-non-ui` hold it.
 - The editor: its view against UI5 1.71 with the abap2UI5 linter, its ABAP Unit tests in the
-  transpiled abap2UI5 of the release in `.github/abap2ui5.json`.
+  transpiled abap2UI5 of the release in `.github/abap2ui5.json`, driven with the simulator
+  of headless-frontend at the commit in `.github/headless-frontend.json`.
 - **The DMN TCK** (Technology Compatibility Kit, [dmn-tck/tck](https://github.com/dmn-tck/tck),
   Apache 2.0) is the measure: its models and expected results, sorted by compliance level, run
   through the transpiled classes in a workflow on every pull request. Every test case is
