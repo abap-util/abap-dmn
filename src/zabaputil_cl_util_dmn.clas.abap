@@ -123,10 +123,16 @@ CLASS zabaputil_cl_util_dmn IMPLEMENTATION.
 
   METHOD names.
 
+    " the components of the types first: an input data of the same name in
+    " another case (Customer, Order.customer) would take their place - and
+    " run( ) gives the inputs the names of the input data anyway
+    LOOP AT ms_model-t_item_definition INTO DATA(ls_item) WHERE parent IS NOT INITIAL.
+      INSERT ls_item-name INTO TABLE result.
+    ENDLOOP.
     LOOP AT ms_model-t_input_data INTO DATA(ls_input).
       INSERT ls_input-name INTO TABLE result.
     ENDLOOP.
-    LOOP AT ms_model-t_item_definition INTO DATA(ls_item).
+    LOOP AT ms_model-t_item_definition INTO ls_item WHERE parent IS INITIAL.
       INSERT ls_item-name INTO TABLE result.
     ENDLOOP.
 

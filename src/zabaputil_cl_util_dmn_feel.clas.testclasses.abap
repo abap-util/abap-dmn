@@ -279,6 +279,8 @@ CLASS ltcl_test DEFINITION FINAL
     METHODS negation FOR TESTING.
     METHODS names FOR TESTING.
     METHODS nulls FOR TESTING.
+    METHODS input_in_expression FOR TESTING.
+    METHODS not_evaluated_null_input FOR TESTING.
     METHODS errors FOR TESTING.
 
 ENDCLASS.
@@ -306,6 +308,10 @@ CLASS ltcl_test IMPLEMENTATION.
 
     assert( tests = `-`  input = zabaputil_cl_util_dmn_value=>number( 1 )   exp = `true` ).
     assert( tests = ` `  input = zabaputil_cl_util_dmn_value=>null( )       exp = `true` ).
+    " a file with its elements on lines of their own
+    assert( tests = |\n  -\n  | input = zabaputil_cl_util_dmn_value=>number( 1 ) exp = `true` ).
+    assert( tests = |\n\t|      input = zabaputil_cl_util_dmn_value=>number( 1 ) exp = `true` ).
+    cl_abap_unit_assert=>assert_initial( mo_feel->t_message ).
 
   ENDMETHOD.
 
@@ -405,6 +411,38 @@ CLASS ltcl_test IMPLEMENTATION.
     assert( tests = `null` input = zabaputil_cl_util_dmn_value=>number( 5 ) exp = `false` ).
     " a test that cannot decide on the input: no match, no message
     assert( tests = `"High"` input = zabaputil_cl_util_dmn_value=>number( 5 ) exp = `false` ).
+
+  ENDMETHOD.
+
+  METHOD input_in_expression.
+
+    " an expression over ? answers itself - its value is not compared with
+    " the input, whatever that is
+    DATA(lo_false) = zabaputil_cl_util_dmn_value=>boolean( abap_false ).
+    DATA(lo_null) = zabaputil_cl_util_dmn_value=>null( ).
+    assert( tests = `? = false`           input = lo_false exp = `true` ).
+    assert( tests = `? != true`           input = lo_false exp = `true` ).
+    assert( tests = `? = true`            input = lo_false exp = `false` ).
+    assert( tests = `not(? = true)`       input = lo_false exp = `true` ).
+    assert( tests = `?`                   input = zabaputil_cl_util_dmn_value=>boolean( abap_true ) exp = `true` ).
+    assert( tests = `? > 5`               input = lo_null  exp = `null` ).
+    assert( tests = `? >= 5 and ? < 10`   input = lo_null  exp = `null` ).
+    assert( tests = `? = null`            input = lo_null  exp = `true` ).
+    cl_abap_unit_assert=>assert_initial( mo_feel->t_message ).
+
+  ENDMETHOD.
+
+  METHOD not_evaluated_null_input.
+
+    " an entry that cannot be evaluated does not match - a null input
+    " included; a name that is null does match it
+    DATA(lo_null) = zabaputil_cl_util_dmn_value=>null( ).
+    assert( tests = `Private` input = lo_null exp = `null` ).
+    cl_abap_unit_assert=>assert_equals( exp = 1
+                                        act = lines( mo_feel->t_message ) ).
+    cl_abap_unit_assert=>assert_equals( exp = `UNKNOWN_NAME`
+                                        act = mo_feel->t_message[ 1 ]-code ).
+    assert( tests = `Nothing` input = lo_null exp = `true` ).
 
   ENDMETHOD.
 

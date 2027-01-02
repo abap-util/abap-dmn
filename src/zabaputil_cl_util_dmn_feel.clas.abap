@@ -230,6 +230,13 @@ CLASS zabaputil_cl_util_dmn_feel DEFINITION
       RETURNING
         VALUE(result) TYPE REF TO zabaputil_cl_util_dmn_value.
 
+    "! Whether an expression reads the input of the test, the name ?
+    METHODS uses_input
+      IMPORTING
+        node          TYPE i
+      RETURNING
+        VALUE(result) TYPE abap_bool.
+
     METHODS eval_test
       IMPORTING
         node          TYPE i
@@ -336,8 +343,10 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
                              ELSE zabaputil_cl_util_dmn_value=>null( ) ).
     mv_element = element.
 
-    " - matches anything, an empty entry as well
-    DATA(lv_tests) = condense( tests ).
+    " - matches anything, an empty entry as well; line breaks and tabs
+    " around it do not count
+    DATA(lv_tests) = condense( val = tests
+                               del = | \t\n\r| ).
     IF lv_tests IS INITIAL OR lv_tests = `-`.
       result = zabaputil_cl_util_dmn_value=>boolean( abap_true ).
       RETURN.
@@ -1308,6 +1317,22 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
 
   ENDMETHOD.
 
+  METHOD uses_input.
+
+    DATA(ls_node) = mt_node[ node ].
+    IF ls_node-kind = `name` AND ls_node-text = `?`.
+      result = abap_true.
+      RETURN.
+    ENDIF.
+    LOOP AT ls_node-t_child INTO DATA(lv_child).
+      IF uses_input( lv_child ) = abap_true.
+        result = abap_true.
+        RETURN.
+      ENDIF.
+    ENDLOOP.
+
+  ENDMETHOD.
+
   METHOD eval_test.
 
     DATA(ls_node) = mt_node[ node ].
@@ -1369,9 +1394,23 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
         ENDIF.
 
       WHEN `test_equal`.
+        DATA(lv_messages) = lines( t_message ).
         DATA(lo_value) = eval( node  = ls_node-t_child[ 1 ]
                                scope = scope ).
-        " an expression that is true for the input (? > 5) matches it
+        " an expression that cannot be evaluated: no match, even for null
+        IF lo_value->is_null( ) = abap_true AND lines( t_message ) > lv_messages.
+          result = lo_value.
+          RETURN.
+        ENDIF.
+        " an expression over the input (? > 5, ? = false) answers itself,
+        " with null as well; a ? alone is compared as any other value
+        DATA(lv_expression) = ls_node-t_child[ 1 ].
+        IF ( lo_value->kind = zabaputil_cl_util_dmn_value=>cs_kind-boolean OR lo_value->is_null( ) = abap_true )
+            AND mt_node[ lv_expression ]-kind <> `name` AND uses_input( lv_expression ) = abap_true.
+          result = lo_value.
+          RETURN.
+        ENDIF.
+        " an expression that is true matches an input that is no boolean
         IF lo_value->kind = zabaputil_cl_util_dmn_value=>cs_kind-boolean
             AND input->kind <> zabaputil_cl_util_dmn_value=>cs_kind-boolean.
           result = lo_value.
