@@ -21,6 +21,7 @@ CLASS ltcl_dmn DEFINITION FINAL
     METHODS chain FOR TESTING.
     METHODS messages FOR TESTING.
     METHODS no_input FOR TESTING.
+    METHODS component_named_as_input FOR TESTING.
     METHODS no_model FOR TESTING.
 
 ENDCLASS.
@@ -153,6 +154,42 @@ CLASS ltcl_dmn IMPLEMENTATION.
 
     DATA(ls_result) = zabaputil_cl_util_dmn=>load( model( ) )->evaluate( `Discount` ).
     cl_abap_unit_assert=>assert_true( ls_result-value->is_null( ) ).
+
+  ENDMETHOD.
+
+  METHOD component_named_as_input.
+
+    " the input data Customer and the component customer of Order differ in
+    " their case only: each keeps its own name
+    DATA:
+      BEGIN OF ls_input,
+        customer TYPE string,
+        BEGIN OF order,
+          customer TYPE string,
+        END OF order,
+      END OF ls_input.
+
+    DATA(lo_dmn) = zabaputil_cl_util_dmn=>load(
+      |<definitions xmlns="https://www.omg.org/spec/DMN/20230324/MODEL/" name="Names" namespace="n">\n| &&
+      |  <itemDefinition name="tOrder">\n| &&
+      |    <itemComponent name="customer"><typeRef>string</typeRef></itemComponent>\n| &&
+      |  </itemDefinition>\n| &&
+      |  <inputData id="i1" name="Customer"><variable name="Customer" typeRef="string"/></inputData>\n| &&
+      |  <inputData id="i2" name="Order"><variable name="Order" typeRef="tOrder"/></inputData>\n| &&
+      |  <decision id="d1" name="Both">\n| &&
+      |    <informationRequirement><requiredInput href="#i1"/></informationRequirement>\n| &&
+      |    <informationRequirement><requiredInput href="#i2"/></informationRequirement>\n| &&
+      |    <literalExpression><text>Customer + "/" + Order.customer</text></literalExpression>\n| &&
+      |  </decision>\n| &&
+      |</definitions>| ).
+
+    ls_input-customer       = `ACME GmbH`.
+    ls_input-order-customer = `Example AG`.
+    DATA(ls_result) = lo_dmn->evaluate( decision = `Both`
+                                        input    = ls_input ).
+
+    cl_abap_unit_assert=>assert_equals( exp = `"ACME GmbH/Example AG"`
+                                        act = ls_result-value->to_string( ) ).
 
   ENDMETHOD.
 
