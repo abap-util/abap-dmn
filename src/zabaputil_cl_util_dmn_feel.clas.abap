@@ -343,8 +343,10 @@ CLASS zabaputil_cl_util_dmn_feel IMPLEMENTATION.
                              ELSE zabaputil_cl_util_dmn_value=>null( ) ).
     mv_element = element.
 
-    " - matches anything, an empty entry as well
-    DATA(lv_tests) = condense( tests ).
+    " - matches anything, an empty entry as well; line breaks and tabs
+    " around it do not count
+    DATA(lv_tests) = condense( val = tests
+                               del = | \t\n\r| ).
     IF lv_tests IS INITIAL OR lv_tests = `-`.
       result = zabaputil_cl_util_dmn_value=>boolean( abap_true ).
       RETURN.

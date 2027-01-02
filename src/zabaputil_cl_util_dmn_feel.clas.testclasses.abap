@@ -308,6 +308,10 @@ CLASS ltcl_test IMPLEMENTATION.
 
     assert( tests = `-`  input = zabaputil_cl_util_dmn_value=>number( 1 )   exp = `true` ).
     assert( tests = ` `  input = zabaputil_cl_util_dmn_value=>null( )       exp = `true` ).
+    " a file with its elements on lines of their own
+    assert( tests = |\n  -\n  | input = zabaputil_cl_util_dmn_value=>number( 1 ) exp = `true` ).
+    assert( tests = |\n\t|      input = zabaputil_cl_util_dmn_value=>number( 1 ) exp = `true` ).
+    cl_abap_unit_assert=>assert_initial( mo_feel->t_message ).
 
   ENDMETHOD.
 
