@@ -86,15 +86,23 @@ CLASS zabaputil_cl_util_dmn_write IMPLEMENTATION.
 
   METHOD write.
 
-    DATA(lo_write) = NEW zabaputil_cl_util_dmn_write( ).
+    DATA lo_write TYPE REF TO zabaputil_cl_util_dmn_write.
+    DATA temp19 TYPE string.
+    DATA lv_namespace LIKE temp19.
+    DATA ls_input_data LIKE LINE OF definitions-t_input_data.
+    DATA ls_decision LIKE LINE OF definitions-t_decision.
+    CREATE OBJECT lo_write TYPE zabaputil_cl_util_dmn_write.
     lo_write->mt_item = definitions-t_item_definition.
 
-    DATA(lv_namespace) = SWITCH string( definitions-version
-                           WHEN zabaputil_cl_util_dmn_model=>cs_version-v13
-                           THEN zabaputil_cl_util_dmn_parse=>cs_namespace-v13
-                           WHEN zabaputil_cl_util_dmn_model=>cs_version-v14
-                           THEN zabaputil_cl_util_dmn_parse=>cs_namespace-v14
-                           ELSE zabaputil_cl_util_dmn_parse=>cs_namespace-v15 ).
+    CASE definitions-version.
+      WHEN zabaputil_cl_util_dmn_model=>cs_version-v13.
+        temp19 = zabaputil_cl_util_dmn_parse=>cs_namespace-v13.
+      WHEN zabaputil_cl_util_dmn_model=>cs_version-v14.
+        temp19 = zabaputil_cl_util_dmn_parse=>cs_namespace-v14.
+      WHEN OTHERS.
+        temp19 = zabaputil_cl_util_dmn_parse=>cs_namespace-v15.
+    ENDCASE.
+    lv_namespace = temp19.
 
     lo_write->line( level = 0
                     text  = `<?xml version="1.0" encoding="UTF-8"?>` ).
@@ -110,10 +118,10 @@ CLASS zabaputil_cl_util_dmn_write IMPLEMENTATION.
 
     lo_write->item_definitions( level  = 1
                                 parent = `` ).
-    LOOP AT definitions-t_input_data INTO DATA(ls_input_data).
+    LOOP AT definitions-t_input_data INTO ls_input_data.
       lo_write->input_data( ls_input_data ).
     ENDLOOP.
-    LOOP AT definitions-t_decision INTO DATA(ls_decision).
+    LOOP AT definitions-t_decision INTO ls_decision.
       lo_write->decision( ls_decision ).
     ENDLOOP.
 
@@ -192,10 +200,24 @@ CLASS zabaputil_cl_util_dmn_write IMPLEMENTATION.
 
     " the item definitions of the model for an empty parent, else the
     " components of the item definition (or component) with that path
-    DATA(lv_element) = COND string( WHEN parent IS INITIAL THEN `itemDefinition`
-                                    ELSE `itemComponent` ).
+    DATA temp20 TYPE string.
+    DATA lv_element LIKE temp20.
+    DATA ls_item LIKE LINE OF mt_item.
+      DATA temp21 TYPE string.
+      DATA temp22 TYPE string.
+    IF parent IS INITIAL.
+      temp20 = `itemDefinition`.
+    ELSE.
+      temp20 = `itemComponent`.
+    ENDIF.
+    lv_element = temp20.
 
-    LOOP AT mt_item INTO DATA(ls_item) WHERE parent = parent.
+    LOOP AT mt_item INTO ls_item WHERE parent = parent.
+      IF ls_item-is_collection = abap_true.
+        temp21 = `true`.
+      ELSE.
+        CLEAR temp21.
+      ENDIF.
       line( level = level
             text  = |<{ lv_element }| &&
                     attribute( name  = `id`
@@ -203,7 +225,7 @@ CLASS zabaputil_cl_util_dmn_write IMPLEMENTATION.
                     attribute( name  = `name`
                                value = ls_item-name ) &&
                     attribute( name  = `isCollection`
-                               value = COND #( WHEN ls_item-is_collection = abap_true THEN `true` ) ) &&
+                               value = temp21 ) &&
                     `>` ).
       IF ls_item-type_ref IS NOT INITIAL.
         line( level = level + 1
@@ -214,9 +236,13 @@ CLASS zabaputil_cl_util_dmn_write IMPLEMENTATION.
                       name  = `allowedValues`
                       value = ls_item-allowed_values ).
       ENDIF.
+      IF parent IS INITIAL.
+        temp22 = ls_item-name.
+      ELSE.
+        temp22 = |{ parent }.{ ls_item-name }|.
+      ENDIF.
       item_definitions( level  = level + 1
-                        parent = COND #( WHEN parent IS INITIAL THEN ls_item-name
-                                         ELSE |{ parent }.{ ls_item-name }| ) ).
+                        parent = temp22 ).
       line( level = level
             text  = |</{ lv_element }>| ).
     ENDLOOP.
@@ -245,6 +271,7 @@ CLASS zabaputil_cl_util_dmn_write IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD decision.
+    DATA lv_id LIKE LINE OF decision-t_required_decision.
 
     line( level = 1
           text  = `<decision` &&
@@ -261,7 +288,7 @@ CLASS zabaputil_cl_util_dmn_write IMPLEMENTATION.
                              value = decision-type_ref ) &&
                   `/>` ).
 
-    LOOP AT decision-t_required_decision INTO DATA(lv_id).
+    LOOP AT decision-t_required_decision INTO lv_id.
       line( level = 2
             text  = |<informationRequirement><requiredDecision| &&
                     attribute( name  = `href`
@@ -304,6 +331,13 @@ CLASS zabaputil_cl_util_dmn_write IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD decision_table.
+    DATA ls_input LIKE LINE OF table-t_input.
+      DATA temp23 TYPE string.
+    DATA ls_output LIKE LINE OF table-t_output.
+      DATA lv_output TYPE string.
+    DATA lv_annotation LIKE LINE OF table-t_annotation.
+    DATA ls_rule LIKE LINE OF table-t_rule.
+      DATA lv_entry LIKE LINE OF ls_rule-t_input_entry.
 
     line( level = 2
           text  = `<decisionTable` &&
@@ -317,14 +351,19 @@ CLASS zabaputil_cl_util_dmn_write IMPLEMENTATION.
                              value = table-output_label ) &&
                   `>` ).
 
-    LOOP AT table-t_input INTO DATA(ls_input).
+    LOOP AT table-t_input INTO ls_input.
       " the parser fills a missing label with the expression: not written back
+      IF ls_input-label <> ls_input-expression.
+        temp23 = ls_input-label.
+      ELSE.
+        CLEAR temp23.
+      ENDIF.
       line( level = 3
             text  = `<input` &&
                     attribute( name  = `id`
                                value = ls_input-id ) &&
                     attribute( name  = `label`
-                               value = COND #( WHEN ls_input-label <> ls_input-expression THEN ls_input-label ) ) &&
+                               value = temp23 ) &&
                     `>` ).
       text_element( level      = 4
                     name       = `inputExpression`
@@ -340,8 +379,8 @@ CLASS zabaputil_cl_util_dmn_write IMPLEMENTATION.
             text  = `</input>` ).
     ENDLOOP.
 
-    LOOP AT table-t_output INTO DATA(ls_output).
-      DATA(lv_output) = `<output` &&
+    LOOP AT table-t_output INTO ls_output.
+      lv_output = `<output` &&
                         attribute( name  = `id`
                                    value = ls_output-id ) &&
                         attribute( name  = `name`
@@ -371,19 +410,19 @@ CLASS zabaputil_cl_util_dmn_write IMPLEMENTATION.
             text  = `</output>` ).
     ENDLOOP.
 
-    LOOP AT table-t_annotation INTO DATA(lv_annotation).
+    LOOP AT table-t_annotation INTO lv_annotation.
       " the name is written even when empty: the column has to be there
       line( level = 3
             text  = |<annotation name="{ attribute_text( lv_annotation ) }"/>| ).
     ENDLOOP.
 
-    LOOP AT table-t_rule INTO DATA(ls_rule).
+    LOOP AT table-t_rule INTO ls_rule.
       line( level = 3
             text  = `<rule` &&
                     attribute( name  = `id`
                                value = ls_rule-id ) &&
                     `>` ).
-      LOOP AT ls_rule-t_input_entry INTO DATA(lv_entry).
+      LOOP AT ls_rule-t_input_entry INTO lv_entry.
         text_element( level = 4
                       name  = `inputEntry`
                       value = lv_entry ).

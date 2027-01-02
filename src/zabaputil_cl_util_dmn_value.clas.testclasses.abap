@@ -55,19 +55,30 @@ CLASS ltcl_value IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD format_number.
+    DATA temp1 TYPE decfloat34.
+    DATA temp2 TYPE decfloat34.
+    DATA temp3 TYPE decfloat34.
+    DATA temp4 TYPE decfloat34.
+    DATA temp5 TYPE decfloat34.
+    DATA lv_third TYPE decfloat34.
 
     cl_abap_unit_assert=>assert_equals( exp = `0`
                                         act = zabaputil_cl_util_dmn_value=>format_number( 0 ) ).
+    temp1 = `1.50`.
     cl_abap_unit_assert=>assert_equals( exp = `1.5`
-                                        act = zabaputil_cl_util_dmn_value=>format_number( CONV decfloat34( `1.50` ) ) ).
+                                        act = zabaputil_cl_util_dmn_value=>format_number( temp1 ) ).
+    temp2 = `-1500`.
     cl_abap_unit_assert=>assert_equals( exp = `-1500`
-                                        act = zabaputil_cl_util_dmn_value=>format_number( CONV decfloat34( `-1500` ) ) ).
+                                        act = zabaputil_cl_util_dmn_value=>format_number( temp2 ) ).
+    temp3 = `0.000001`.
     cl_abap_unit_assert=>assert_equals( exp = `0.000001`
-                                        act = zabaputil_cl_util_dmn_value=>format_number( CONV decfloat34( `0.000001` ) ) ).
+                                        act = zabaputil_cl_util_dmn_value=>format_number( temp3 ) ).
+    temp4 = `1000000000000000000000`.
     cl_abap_unit_assert=>assert_equals(
       exp = `1000000000000000000000`
-      act = zabaputil_cl_util_dmn_value=>format_number( CONV decfloat34( `1000000000000000000000` ) ) ).
-    DATA(lv_third) = CONV decfloat34( 1 ) / 3.
+      act = zabaputil_cl_util_dmn_value=>format_number( temp4 ) ).
+    temp5 = 1.
+    lv_third = temp5 / 3.
     cl_abap_unit_assert=>assert_equals( exp = `0.3333333333333333333333333333333333`
                                         act = zabaputil_cl_util_dmn_value=>format_number( lv_third ) ).
 
@@ -75,18 +86,32 @@ CLASS ltcl_value IMPLEMENTATION.
 
   METHOD text.
 
-    DATA(lo_list) = zabaputil_cl_util_dmn_value=>list( VALUE #(
-                        ( zabaputil_cl_util_dmn_value=>number( 1 ) )
-                        ( zabaputil_cl_util_dmn_value=>string( `say "hi"` ) )
-                        ( zabaputil_cl_util_dmn_value=>null( ) )
-                        ( ) ) ).
+    DATA temp6 TYPE zabaputil_cl_util_dmn_value=>ty_t_value.
+    DATA temp7 LIKE LINE OF temp6.
+    DATA lo_list TYPE REF TO zabaputil_cl_util_dmn_value.
+    DATA temp8 TYPE zabaputil_cl_util_dmn_value=>ty_t_entry.
+    DATA temp9 LIKE LINE OF temp8.
+    DATA lo_context TYPE REF TO zabaputil_cl_util_dmn_value.
+    CLEAR temp6.
+    INSERT zabaputil_cl_util_dmn_value=>number( 1 ) INTO TABLE temp6.
+    INSERT zabaputil_cl_util_dmn_value=>string( `say "hi"` ) INTO TABLE temp6.
+    INSERT zabaputil_cl_util_dmn_value=>null( ) INTO TABLE temp6.
+    INSERT temp7 INTO TABLE temp6.
+    lo_list = zabaputil_cl_util_dmn_value=>list( temp6 ).
     cl_abap_unit_assert=>assert_equals( exp = `[1, "say \"hi\"", null, null]`
                                         act = lo_list->to_string( ) ).
 
-    DATA(lo_context) = zabaputil_cl_util_dmn_value=>context( VALUE #(
-                           ( name = `Status` value = zabaputil_cl_util_dmn_value=>string( `Approved` ) )
-                           ( name = `Valid` value = zabaputil_cl_util_dmn_value=>boolean( abap_false ) )
-                           ( name = `Since` value = zabaputil_cl_util_dmn_value=>date( '20240131' ) ) ) ).
+    CLEAR temp8.
+    temp9-name = `Status`.
+    temp9-value = zabaputil_cl_util_dmn_value=>string( `Approved` ).
+    INSERT temp9 INTO TABLE temp8.
+    temp9-name = `Valid`.
+    temp9-value = zabaputil_cl_util_dmn_value=>boolean( abap_false ).
+    INSERT temp9 INTO TABLE temp8.
+    temp9-name = `Since`.
+    temp9-value = zabaputil_cl_util_dmn_value=>date( '20240131' ).
+    INSERT temp9 INTO TABLE temp8.
+    lo_context = zabaputil_cl_util_dmn_value=>context( temp8 ).
     cl_abap_unit_assert=>assert_equals( exp = `{Status: "Approved", Valid: false, Since: date("2024-01-31")}`
                                         act = lo_context->to_string( ) ).
 
@@ -94,7 +119,8 @@ CLASS ltcl_value IMPLEMENTATION.
 
   METHOD equals_null.
 
-    DATA(lo_null) = zabaputil_cl_util_dmn_value=>null( ).
+    DATA lo_null TYPE REF TO zabaputil_cl_util_dmn_value.
+    lo_null = zabaputil_cl_util_dmn_value=>null( ).
     assert_equals( a   = lo_null
                    b   = zabaputil_cl_util_dmn_value=>null( )
                    exp = `true` ).
@@ -109,7 +135,9 @@ CLASS ltcl_value IMPLEMENTATION.
 
   METHOD equals_kinds.
 
-    assert_equals( a   = zabaputil_cl_util_dmn_value=>number( CONV decfloat34( `1.0` ) )
+    DATA temp10 TYPE decfloat34.
+    temp10 = `1.0`.
+    assert_equals( a   = zabaputil_cl_util_dmn_value=>number( temp10 )
                    b   = zabaputil_cl_util_dmn_value=>number( 1 )
                    exp = `true` ).
     assert_equals( a   = zabaputil_cl_util_dmn_value=>string( `a` )
@@ -130,11 +158,23 @@ CLASS ltcl_value IMPLEMENTATION.
 
   METHOD equals_list.
 
-    DATA(lo_a) = zabaputil_cl_util_dmn_value=>list( VALUE #( ( zabaputil_cl_util_dmn_value=>number( 1 ) )
-                                                             ( zabaputil_cl_util_dmn_value=>number( 2 ) ) ) ).
-    DATA(lo_b) = zabaputil_cl_util_dmn_value=>list( VALUE #( ( zabaputil_cl_util_dmn_value=>number( 1 ) )
-                                                             ( zabaputil_cl_util_dmn_value=>number( 2 ) ) ) ).
-    DATA(lo_c) = zabaputil_cl_util_dmn_value=>list( VALUE #( ( zabaputil_cl_util_dmn_value=>number( 1 ) ) ) ).
+    DATA temp11 TYPE zabaputil_cl_util_dmn_value=>ty_t_value.
+    DATA lo_a TYPE REF TO zabaputil_cl_util_dmn_value.
+    DATA temp13 TYPE zabaputil_cl_util_dmn_value=>ty_t_value.
+    DATA lo_b TYPE REF TO zabaputil_cl_util_dmn_value.
+    DATA temp15 TYPE zabaputil_cl_util_dmn_value=>ty_t_value.
+    DATA lo_c TYPE REF TO zabaputil_cl_util_dmn_value.
+    CLEAR temp11.
+    INSERT zabaputil_cl_util_dmn_value=>number( 1 ) INTO TABLE temp11.
+    INSERT zabaputil_cl_util_dmn_value=>number( 2 ) INTO TABLE temp11.
+    lo_a = zabaputil_cl_util_dmn_value=>list( temp11 ).
+    CLEAR temp13.
+    INSERT zabaputil_cl_util_dmn_value=>number( 1 ) INTO TABLE temp13.
+    INSERT zabaputil_cl_util_dmn_value=>number( 2 ) INTO TABLE temp13.
+    lo_b = zabaputil_cl_util_dmn_value=>list( temp13 ).
+    CLEAR temp15.
+    INSERT zabaputil_cl_util_dmn_value=>number( 1 ) INTO TABLE temp15.
+    lo_c = zabaputil_cl_util_dmn_value=>list( temp15 ).
     assert_equals( a   = lo_a
                    b   = lo_b
                    exp = `true` ).
@@ -146,16 +186,40 @@ CLASS ltcl_value IMPLEMENTATION.
 
   METHOD equals_context.
 
-    DATA(lo_a) = zabaputil_cl_util_dmn_value=>context( VALUE #(
-                     ( name = `a` value = zabaputil_cl_util_dmn_value=>number( 1 ) )
-                     ( name = `b` value = zabaputil_cl_util_dmn_value=>string( `x` ) ) ) ).
+    DATA temp17 TYPE zabaputil_cl_util_dmn_value=>ty_t_entry.
+    DATA temp18 LIKE LINE OF temp17.
+    DATA lo_a TYPE REF TO zabaputil_cl_util_dmn_value.
+    DATA temp19 TYPE zabaputil_cl_util_dmn_value=>ty_t_entry.
+    DATA temp20 LIKE LINE OF temp19.
+    DATA lo_b TYPE REF TO zabaputil_cl_util_dmn_value.
+    DATA temp21 TYPE zabaputil_cl_util_dmn_value=>ty_t_entry.
+    DATA temp22 LIKE LINE OF temp21.
+    DATA lo_c TYPE REF TO zabaputil_cl_util_dmn_value.
+    CLEAR temp17.
+    temp18-name = `a`.
+    temp18-value = zabaputil_cl_util_dmn_value=>number( 1 ).
+    INSERT temp18 INTO TABLE temp17.
+    temp18-name = `b`.
+    temp18-value = zabaputil_cl_util_dmn_value=>string( `x` ).
+    INSERT temp18 INTO TABLE temp17.
+    lo_a = zabaputil_cl_util_dmn_value=>context( temp17 ).
     " the order of the entries does not count
-    DATA(lo_b) = zabaputil_cl_util_dmn_value=>context( VALUE #(
-                     ( name = `b` value = zabaputil_cl_util_dmn_value=>string( `x` ) )
-                     ( name = `a` value = zabaputil_cl_util_dmn_value=>number( 1 ) ) ) ).
-    DATA(lo_c) = zabaputil_cl_util_dmn_value=>context( VALUE #(
-                     ( name = `a` value = zabaputil_cl_util_dmn_value=>number( 1 ) )
-                     ( name = `c` value = zabaputil_cl_util_dmn_value=>string( `x` ) ) ) ).
+    CLEAR temp19.
+    temp20-name = `b`.
+    temp20-value = zabaputil_cl_util_dmn_value=>string( `x` ).
+    INSERT temp20 INTO TABLE temp19.
+    temp20-name = `a`.
+    temp20-value = zabaputil_cl_util_dmn_value=>number( 1 ).
+    INSERT temp20 INTO TABLE temp19.
+    lo_b = zabaputil_cl_util_dmn_value=>context( temp19 ).
+    CLEAR temp21.
+    temp22-name = `a`.
+    temp22-value = zabaputil_cl_util_dmn_value=>number( 1 ).
+    INSERT temp22 INTO TABLE temp21.
+    temp22-name = `c`.
+    temp22-value = zabaputil_cl_util_dmn_value=>string( `x` ).
+    INSERT temp22 INTO TABLE temp21.
+    lo_c = zabaputil_cl_util_dmn_value=>context( temp21 ).
     assert_equals( a   = lo_a
                    b   = lo_b
                    exp = `true` ).
@@ -187,10 +251,22 @@ CLASS ltcl_value IMPLEMENTATION.
 
   METHOD context.
 
-    DATA(lo_context) = zabaputil_cl_util_dmn_value=>context( VALUE #(
-                           ( name = `a` value = zabaputil_cl_util_dmn_value=>number( 1 ) )
-                           ( name = `b` )
-                           ( name = `a` value = zabaputil_cl_util_dmn_value=>number( 3 ) ) ) ).
+    DATA temp23 TYPE zabaputil_cl_util_dmn_value=>ty_t_entry.
+    DATA temp24 LIKE LINE OF temp23.
+    DATA lo_context TYPE REF TO zabaputil_cl_util_dmn_value.
+    CLEAR temp23.
+    CLEAR temp24.
+    temp24-name = `a`.
+    temp24-value = zabaputil_cl_util_dmn_value=>number( 1 ).
+    INSERT temp24 INTO TABLE temp23.
+    CLEAR temp24.
+    temp24-name = `b`.
+    INSERT temp24 INTO TABLE temp23.
+    CLEAR temp24.
+    temp24-name = `a`.
+    temp24-value = zabaputil_cl_util_dmn_value=>number( 3 ).
+    INSERT temp24 INTO TABLE temp23.
+    lo_context = zabaputil_cl_util_dmn_value=>context( temp23 ).
     cl_abap_unit_assert=>assert_equals( exp = `{a: 3, b: null}`
                                         act = lo_context->to_string( ) ).
     cl_abap_unit_assert=>assert_true( lo_context->has( `b` ) ).
@@ -202,12 +278,26 @@ CLASS ltcl_value IMPLEMENTATION.
 
   METHOD from_string.
 
-    DATA(lt_text) = VALUE string_table(
-      ( `null` ) ( `true` ) ( `false` ) ( `-1500.25` ) ( `0` ) ( `"say \"hi\""` ) ( `date("2024-01-31")` )
-      ( `[]` ) ( `{}` ) ( `[1, "a", null, [true]]` )
-      ( `{Status: "Approved", Order Amount: 1500, Lines: [{Quantity: 2}, {Quantity: 1}]}` )
-      ( `{Order  Amount: 1500}` ) ).
-    LOOP AT lt_text INTO DATA(lv_text).
+    DATA temp25 TYPE string_table.
+    DATA lt_text LIKE temp25.
+    DATA lv_text LIKE LINE OF lt_text.
+    DATA temp1 TYPE string_table.
+    DATA temp27 LIKE temp1.
+    CLEAR temp25.
+    INSERT `null` INTO TABLE temp25.
+    INSERT `true` INTO TABLE temp25.
+    INSERT `false` INTO TABLE temp25.
+    INSERT `-1500.25` INTO TABLE temp25.
+    INSERT `0` INTO TABLE temp25.
+    INSERT `"say \"hi\""` INTO TABLE temp25.
+    INSERT `date("2024-01-31")` INTO TABLE temp25.
+    INSERT `[]` INTO TABLE temp25.
+    INSERT `{}` INTO TABLE temp25.
+    INSERT `[1, "a", null, [true]]` INTO TABLE temp25.
+    INSERT `{Status: "Approved", Order Amount: 1500, Lines: [{Quantity: 2}, {Quantity: 1}]}` INTO TABLE temp25.
+    INSERT `{Order  Amount: 1500}` INTO TABLE temp25.
+    lt_text = temp25.
+    LOOP AT lt_text INTO lv_text.
       cl_abap_unit_assert=>assert_equals( exp = lv_text
                                           act = zabaputil_cl_util_dmn_value=>from_string( lv_text )->to_string( )
                                           msg = lv_text ).
@@ -220,7 +310,16 @@ CLASS ltcl_value IMPLEMENTATION.
                                         act = zabaputil_cl_util_dmn_value=>from_string( `1E3` )->to_string( ) ).
 
     " no value
-    LOOP AT VALUE string_table( ( `` ) ( `[1, 2` ) ( `{a 1}` ) ( `1-2` ) ( `"open` ) ( `1 2` ) ( `nothing` ) ) INTO lv_text.
+    CLEAR temp1.
+    INSERT `` INTO TABLE temp1.
+    INSERT `[1, 2` INTO TABLE temp1.
+    INSERT `{a 1}` INTO TABLE temp1.
+    INSERT `1-2` INTO TABLE temp1.
+    INSERT `"open` INTO TABLE temp1.
+    INSERT `1 2` INTO TABLE temp1.
+    INSERT `nothing` INTO TABLE temp1.
+    temp27 = temp1.
+    LOOP AT temp27 INTO lv_text.
       cl_abap_unit_assert=>assert_true( act = zabaputil_cl_util_dmn_value=>from_string( lv_text )->is_null( )
                                         msg = lv_text ).
     ENDLOOP.
@@ -229,9 +328,17 @@ CLASS ltcl_value IMPLEMENTATION.
 
   METHOD quoted_names.
 
-    DATA(lo_context) = zabaputil_cl_util_dmn_value=>context( VALUE #(
-                           ( name = `a: b` value = zabaputil_cl_util_dmn_value=>number( 1 ) )
-                           ( name = `` value = zabaputil_cl_util_dmn_value=>number( 2 ) ) ) ).
+    DATA temp28 TYPE zabaputil_cl_util_dmn_value=>ty_t_entry.
+    DATA temp29 LIKE LINE OF temp28.
+    DATA lo_context TYPE REF TO zabaputil_cl_util_dmn_value.
+    CLEAR temp28.
+    temp29-name = `a: b`.
+    temp29-value = zabaputil_cl_util_dmn_value=>number( 1 ).
+    INSERT temp29 INTO TABLE temp28.
+    temp29-name = ``.
+    temp29-value = zabaputil_cl_util_dmn_value=>number( 2 ).
+    INSERT temp29 INTO TABLE temp28.
+    lo_context = zabaputil_cl_util_dmn_value=>context( temp28 ).
     cl_abap_unit_assert=>assert_equals( exp = `{"a: b": 1, "": 2}`
                                         act = lo_context->to_string( ) ).
     cl_abap_unit_assert=>assert_equals( exp = `{"a: b": 1, "": 2}`

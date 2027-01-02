@@ -26,7 +26,7 @@ CLASS zabaputil_cl_util_dmn_value DEFINITION
     "! What compare( ) answers when two values have no order
     CONSTANTS cv_incomparable TYPE i VALUE 2.
 
-    TYPES ty_t_value TYPE STANDARD TABLE OF REF TO zabaputil_cl_util_dmn_value WITH EMPTY KEY.
+    TYPES ty_t_value TYPE STANDARD TABLE OF REF TO zabaputil_cl_util_dmn_value WITH DEFAULT KEY.
 
     "! An entry of a context: a name and its value
     TYPES:
@@ -34,7 +34,7 @@ CLASS zabaputil_cl_util_dmn_value DEFINITION
         name  TYPE string,
         value TYPE REF TO zabaputil_cl_util_dmn_value,
       END OF ty_s_entry.
-    TYPES ty_t_entry TYPE STANDARD TABLE OF ty_s_entry WITH EMPTY KEY.
+    TYPES ty_t_entry TYPE STANDARD TABLE OF ty_s_entry WITH DEFAULT KEY.
 
     "! a value of cs_kind
     DATA kind TYPE string READ-ONLY.
@@ -225,7 +225,7 @@ CLASS zabaputil_cl_util_dmn_value IMPLEMENTATION.
   METHOD null.
 
     IF go_null IS NOT BOUND.
-      go_null = NEW #( ).
+      CREATE OBJECT go_null.
       go_null->kind = cs_kind-null.
     ENDIF.
     result = go_null.
@@ -234,7 +234,7 @@ CLASS zabaputil_cl_util_dmn_value IMPLEMENTATION.
 
   METHOD number.
 
-    result = NEW #( ).
+    CREATE OBJECT result.
     result->kind         = cs_kind-number.
     result->value_number = val.
 
@@ -242,49 +242,81 @@ CLASS zabaputil_cl_util_dmn_value IMPLEMENTATION.
 
   METHOD string.
 
-    result = NEW #( ).
+    CREATE OBJECT result.
     result->kind         = cs_kind-string.
     result->value_string = val.
 
   ENDMETHOD.
 
   METHOD boolean.
+    DATA temp1 TYPE xsdboolean.
 
-    result = NEW #( ).
+    CREATE OBJECT result.
     result->kind          = cs_kind-boolean.
-    result->value_boolean = xsdbool( val IS NOT INITIAL ).
+    temp1 = boolc( val IS NOT INITIAL ).
+    result->value_boolean = temp1.
 
   ENDMETHOD.
 
   METHOD date.
 
-    result = NEW #( ).
+    CREATE OBJECT result.
     result->kind       = cs_kind-date.
     result->value_date = val.
 
   ENDMETHOD.
 
   METHOD list.
+    DATA lo_item LIKE LINE OF t_item.
+      DATA temp30 TYPE REF TO zabaputil_cl_util_dmn_value.
 
-    result = NEW #( ).
+    CREATE OBJECT result.
     result->kind = cs_kind-list.
-    LOOP AT t_item INTO DATA(lo_item).
-      INSERT COND #( WHEN lo_item IS BOUND THEN lo_item ELSE null( ) ) INTO TABLE result->t_item.
+    LOOP AT t_item INTO lo_item.
+      IF lo_item IS BOUND.
+        temp30 = lo_item.
+      ELSE.
+        temp30 = null( ).
+      ENDIF.
+      INSERT temp30 INTO TABLE result->t_item.
     ENDLOOP.
 
   ENDMETHOD.
 
   METHOD context.
+    DATA ls_entry LIKE LINE OF t_entry.
+      DATA lv_index TYPE i.
+      DATA temp3 LIKE sy-subrc.
+      DATA temp4 LIKE sy-subrc.
+      DATA temp5 LIKE sy-tabix.
+        FIELD-SYMBOLS <temp31> LIKE LINE OF result->t_entry.
+        DATA temp32 LIKE sy-tabix.
 
-    result = NEW #( ).
+    CREATE OBJECT result.
     result->kind = cs_kind-context.
-    LOOP AT t_entry INTO DATA(ls_entry).
+    LOOP AT t_entry INTO ls_entry.
       IF ls_entry-value IS NOT BOUND.
         ls_entry-value = null( ).
       ENDIF.
-      DATA(lv_index) = line_index( result->t_entry[ name = ls_entry-name ] ).
+      temp4 = sy-subrc.
+      temp5 = sy-tabix.
+      READ TABLE result->t_entry WITH KEY name = ls_entry-name TRANSPORTING NO FIELDS.
+      IF sy-subrc = 0.
+        temp3 = sy-tabix.
+      ELSE.
+        temp3 = 0.
+      ENDIF.
+      sy-subrc = temp4.
+      sy-tabix = temp5.
+      lv_index = temp3.
       IF lv_index > 0.
-        result->t_entry[ lv_index ]-value = ls_entry-value.
+        temp32 = sy-tabix.
+        READ TABLE result->t_entry INDEX lv_index ASSIGNING <temp31>.
+        sy-tabix = temp32.
+        IF sy-subrc <> 0.
+          ASSERT 1 = 0.
+        ENDIF.
+        <temp31>-value = ls_entry-value.
       ELSE.
         INSERT ls_entry INTO TABLE result->t_entry.
       ENDIF.
@@ -296,26 +328,35 @@ CLASS zabaputil_cl_util_dmn_value IMPLEMENTATION.
 
     " whatever form the runtime writes - 1.50, 1.5E+3, -2E-7 - it is
     " brought into one: digits, a dot only before decimals
-    DATA(lv_text) = to_upper( condense( val = |{ val }|
+    DATA lv_text TYPE string.
+    DATA lv_sign TYPE string.
+    DATA lv_exponent TYPE i.
+      DATA temp33 TYPE i.
+    DATA lv_integer LIKE lv_text.
+    DATA lv_decimals TYPE string.
+    DATA lv_digits TYPE string.
+    DATA lv_point TYPE i.
+    lv_text = to_upper( condense( val = |{ val }|
                                         del = ` ` ) ).
-    DATA(lv_sign) = ``.
+    lv_sign = ``.
     IF strlen( lv_text ) > 0 AND lv_text(1) = `-`.
       lv_sign = `-`.
       lv_text = substring( val = lv_text
                            off = 1 ).
     ENDIF.
 
-    DATA(lv_exponent) = 0.
+    lv_exponent = 0.
     IF contains( val = lv_text
                  sub = `E` ).
-      lv_exponent = CONV i( substring_after( val = lv_text
-                                             sub = `E` ) ).
+      temp33 = substring_after( val = lv_text
+sub = `E` ).
+      lv_exponent = temp33.
       lv_text = substring_before( val = lv_text
                                   sub = `E` ).
     ENDIF.
 
-    DATA(lv_integer) = lv_text.
-    DATA(lv_decimals) = ``.
+    lv_integer = lv_text.
+    lv_decimals = ``.
     IF contains( val = lv_text
                  sub = `.` ).
       lv_integer  = substring_before( val = lv_text
@@ -325,8 +366,8 @@ CLASS zabaputil_cl_util_dmn_value IMPLEMENTATION.
     ENDIF.
 
     " the exponent moves the dot
-    DATA(lv_digits) = lv_integer && lv_decimals.
-    DATA(lv_point) = strlen( lv_integer ) + lv_exponent.
+    lv_digits = lv_integer && lv_decimals.
+    lv_point = strlen( lv_integer ) + lv_exponent.
     IF lv_point <= 0.
       lv_digits = repeat( val = `0`
                           occ = 1 - lv_point ) && lv_digits.
@@ -384,11 +425,12 @@ CLASS zabaputil_cl_util_dmn_value IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD read_string.
+      DATA lv_char TYPE string.
 
     " gv_pos stands on the opening quote
     gv_pos = gv_pos + 1.
     WHILE gv_pos < strlen( gv_text ).
-      DATA(lv_char) = gv_text+gv_pos(1).
+      lv_char = gv_text+gv_pos(1).
       gv_pos = gv_pos + 1.
       IF lv_char = `"`.
         RETURN.
@@ -406,14 +448,21 @@ CLASS zabaputil_cl_util_dmn_value IMPLEMENTATION.
 
     DATA lt_item  TYPE ty_t_value.
     DATA lt_entry TYPE ty_t_entry.
+    DATA lv_rest TYPE string.
+    DATA lv_char TYPE string.
+          DATA lv_name TYPE string.
+          DATA temp34 TYPE zabaputil_cl_util_dmn_value=>ty_s_entry.
+      DATA lv_date TYPE d.
+      DATA lv_number TYPE string.
+      DATA temp35 TYPE decfloat34.
 
     skip( ).
     IF gv_pos >= strlen( gv_text ).
       RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error.
     ENDIF.
-    DATA(lv_rest) = substring( val = gv_text
+    lv_rest = substring( val = gv_text
                                off = gv_pos ).
-    DATA(lv_char) = gv_text+gv_pos(1).
+    lv_char = gv_text+gv_pos(1).
 
     IF lv_char = `"`.
       result = string( read_string( ) ).
@@ -449,7 +498,7 @@ CLASS zabaputil_cl_util_dmn_value IMPLEMENTATION.
       ELSE.
         DO.
           skip( ).
-          DATA(lv_name) = ``.
+          lv_name = ``.
           IF gv_pos < strlen( gv_text ) AND gv_text+gv_pos(1) = `"`.
             lv_name = read_string( ).
             skip( ).
@@ -469,8 +518,10 @@ CLASS zabaputil_cl_util_dmn_value IMPLEMENTATION.
                                    sub = ` ` ).
           ENDIF.
           gv_pos = gv_pos + 1.
-          INSERT VALUE #( name  = lv_name
-                          value = read( ) ) INTO TABLE lt_entry.
+          CLEAR temp34.
+          temp34-name = lv_name.
+          temp34-value = read( ).
+          INSERT temp34 INTO TABLE lt_entry.
           skip( ).
           IF gv_pos >= strlen( gv_text ).
             RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error.
@@ -496,7 +547,6 @@ CLASS zabaputil_cl_util_dmn_value IMPLEMENTATION.
       gv_pos = gv_pos + 5.
       result = boolean( abap_false ).
     ELSEIF strlen( lv_rest ) >= 18 AND lv_rest(6) = `date("` AND lv_rest+16(2) = `")`.
-      DATA lv_date TYPE d.
       lv_date = lv_rest+6(4) && lv_rest+11(2) && lv_rest+14(2).
       IF lv_date CN `0123456789`.
         RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error.
@@ -505,7 +555,7 @@ CLASS zabaputil_cl_util_dmn_value IMPLEMENTATION.
       result = date( lv_date ).
     ELSE.
       " a number: up to the next character that cannot be part of one
-      DATA(lv_number) = ``.
+      lv_number = ``.
       WHILE gv_pos < strlen( gv_text ) AND gv_text+gv_pos(1) CA `0123456789.-+eE`.
         lv_number = lv_number && gv_text+gv_pos(1).
         gv_pos = gv_pos + 1.
@@ -513,22 +563,47 @@ CLASS zabaputil_cl_util_dmn_value IMPLEMENTATION.
       IF lv_number IS INITIAL.
         RAISE EXCEPTION TYPE zabaputil_cx_util_dmn_error.
       ENDIF.
-      result = number( CONV decfloat34( lv_number ) ).
+      temp35 = lv_number.
+      result = number( temp35 ).
     ENDIF.
 
   ENDMETHOD.
 
   METHOD is_null.
 
-    result = xsdbool( kind = cs_kind-null ).
+    DATA temp2 TYPE xsdboolean.
+    temp2 = boolc( kind = cs_kind-null ).
+    result = temp2.
 
   ENDMETHOD.
 
   METHOD get.
 
-    DATA(lv_index) = line_index( t_entry[ name = name ] ).
+    DATA lv_index TYPE i.
+    DATA temp6 LIKE sy-subrc.
+    DATA temp7 LIKE sy-subrc.
+    DATA temp8 LIKE sy-tabix.
+      FIELD-SYMBOLS <temp36> LIKE LINE OF t_entry.
+      DATA temp37 LIKE sy-tabix.
+    temp7 = sy-subrc.
+    temp8 = sy-tabix.
+    READ TABLE t_entry WITH KEY name = name TRANSPORTING NO FIELDS.
+    IF sy-subrc = 0.
+      temp6 = sy-tabix.
+    ELSE.
+      temp6 = 0.
+    ENDIF.
+    sy-subrc = temp7.
+    sy-tabix = temp8.
+    lv_index = temp6.
     IF lv_index > 0.
-      result = t_entry[ lv_index ]-value.
+      temp37 = sy-tabix.
+      READ TABLE t_entry INDEX lv_index ASSIGNING <temp36>.
+      sy-tabix = temp37.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      result = <temp36>-value.
     ELSE.
       result = null( ).
     ENDIF.
@@ -537,17 +612,38 @@ CLASS zabaputil_cl_util_dmn_value IMPLEMENTATION.
 
   METHOD has.
 
-    result = xsdbool( line_exists( t_entry[ name = name ] ) ).
+    DATA temp38 LIKE sy-subrc.
+    DATA temp3 TYPE xsdboolean.
+    READ TABLE t_entry WITH KEY name = name TRANSPORTING NO FIELDS.
+    temp38 = sy-subrc.
+    temp3 = boolc( temp38 = 0 ).
+    result = temp3.
 
   ENDMETHOD.
 
   METHOD equals.
 
     DATA lv_same TYPE abap_bool.
-    DATA(lo_other) = COND #( WHEN other IS BOUND THEN other ELSE null( ) ).
+    DATA temp39 TYPE REF TO zabaputil_cl_util_dmn_value.
+    DATA lo_other LIKE temp39.
+      DATA temp4 TYPE xsdboolean.
+        DATA temp5 TYPE xsdboolean.
+        DATA lo_item LIKE LINE OF t_item.
+          DATA lo_equal TYPE REF TO zabaputil_cl_util_dmn_value.
+          FIELD-SYMBOLS <temp9> LIKE LINE OF lo_other->t_item.
+          DATA temp10 LIKE sy-tabix.
+        DATA ls_entry LIKE LINE OF t_entry.
+        DATA temp6 TYPE xsdboolean.
+    IF other IS BOUND.
+      temp39 = other.
+    ELSE.
+      temp39 = null( ).
+    ENDIF.
+    lo_other = temp39.
 
     IF kind = cs_kind-null OR lo_other->kind = cs_kind-null.
-      lv_same = xsdbool( kind = lo_other->kind ).
+      temp4 = boolc( kind = lo_other->kind ).
+      lv_same = temp4.
       result = boolean( lv_same ).
       RETURN.
     ENDIF.
@@ -558,15 +654,22 @@ CLASS zabaputil_cl_util_dmn_value IMPLEMENTATION.
 
     CASE kind.
       WHEN cs_kind-boolean.
-        lv_same = xsdbool( value_boolean = lo_other->value_boolean ).
+        temp5 = boolc( value_boolean = lo_other->value_boolean ).
+        lv_same = temp5.
         result = boolean( lv_same ).
       WHEN cs_kind-list.
         IF lines( t_item ) <> lines( lo_other->t_item ).
           result = boolean( abap_false ).
           RETURN.
         ENDIF.
-        LOOP AT t_item INTO DATA(lo_item).
-          DATA(lo_equal) = lo_item->equals( lo_other->t_item[ sy-tabix ] ).
+        LOOP AT t_item INTO lo_item.
+          temp10 = sy-tabix.
+          READ TABLE lo_other->t_item INDEX sy-tabix ASSIGNING <temp9>.
+          sy-tabix = temp10.
+          IF sy-subrc <> 0.
+            ASSERT 1 = 0.
+          ENDIF.
+          lo_equal = lo_item->equals( <temp9> ).
           IF lo_equal->kind <> cs_kind-boolean OR lo_equal->value_boolean = abap_false.
             result = lo_equal.
             RETURN.
@@ -578,7 +681,7 @@ CLASS zabaputil_cl_util_dmn_value IMPLEMENTATION.
           result = boolean( abap_false ).
           RETURN.
         ENDIF.
-        LOOP AT t_entry INTO DATA(ls_entry).
+        LOOP AT t_entry INTO ls_entry.
           IF lo_other->has( ls_entry-name ) = abap_false.
             result = boolean( abap_false ).
             RETURN.
@@ -591,13 +694,17 @@ CLASS zabaputil_cl_util_dmn_value IMPLEMENTATION.
         ENDLOOP.
         result = boolean( abap_true ).
       WHEN OTHERS.
-        lv_same = xsdbool( compare( lo_other ) = 0 ).
+        temp6 = boolc( compare( lo_other ) = 0 ).
+        lv_same = temp6.
         result = boolean( lv_same ).
     ENDCASE.
 
   ENDMETHOD.
 
   METHOD compare.
+        DATA temp40 TYPE i.
+        DATA temp41 TYPE i.
+        DATA temp42 TYPE i.
 
     result = cv_incomparable.
     IF other IS NOT BOUND OR kind <> other->kind.
@@ -606,17 +713,32 @@ CLASS zabaputil_cl_util_dmn_value IMPLEMENTATION.
 
     CASE kind.
       WHEN cs_kind-number.
-        result = COND #( WHEN value_number < other->value_number THEN -1
-                         WHEN value_number > other->value_number THEN 1
-                         ELSE 0 ).
+        IF value_number < other->value_number.
+          temp40 = -1.
+        ELSEIF value_number > other->value_number.
+          temp40 = 1.
+        ELSE.
+          temp40 = 0.
+        ENDIF.
+        result = temp40.
       WHEN cs_kind-string.
-        result = COND #( WHEN value_string < other->value_string THEN -1
-                         WHEN value_string > other->value_string THEN 1
-                         ELSE 0 ).
+        IF value_string < other->value_string.
+          temp41 = -1.
+        ELSEIF value_string > other->value_string.
+          temp41 = 1.
+        ELSE.
+          temp41 = 0.
+        ENDIF.
+        result = temp41.
       WHEN cs_kind-date.
-        result = COND #( WHEN value_date < other->value_date THEN -1
-                         WHEN value_date > other->value_date THEN 1
-                         ELSE 0 ).
+        IF value_date < other->value_date.
+          temp42 = -1.
+        ELSEIF value_date > other->value_date.
+          temp42 = 1.
+        ELSE.
+          temp42 = 0.
+        ENDIF.
+        result = temp42.
     ENDCASE.
 
   ENDMETHOD.
@@ -624,6 +746,12 @@ CLASS zabaputil_cl_util_dmn_value IMPLEMENTATION.
   METHOD to_string.
 
     DATA lt_part TYPE string_table.
+        DATA temp43 TYPE string.
+        DATA lo_item LIKE LINE OF t_item.
+        DATA ls_entry LIKE LINE OF t_entry.
+          DATA temp44 TYPE string.
+          DATA lv_name LIKE temp44.
+          DATA temp45 LIKE LINE OF lt_part.
 
     CASE kind.
       WHEN cs_kind-null.
@@ -633,21 +761,30 @@ CLASS zabaputil_cl_util_dmn_value IMPLEMENTATION.
       WHEN cs_kind-string.
         result = quote( value_string ).
       WHEN cs_kind-boolean.
-        result = COND #( WHEN value_boolean = abap_true THEN `true` ELSE `false` ).
+        IF value_boolean = abap_true.
+          temp43 = `true`.
+        ELSE.
+          temp43 = `false`.
+        ENDIF.
+        result = temp43.
       WHEN cs_kind-date.
         result = |date("{ value_date(4) }-{ value_date+4(2) }-{ value_date+6(2) }")|.
       WHEN cs_kind-list.
-        LOOP AT t_item INTO DATA(lo_item).
+        LOOP AT t_item INTO lo_item.
           INSERT lo_item->to_string( ) INTO TABLE lt_part.
         ENDLOOP.
         result = |[{ concat_lines_of( table = lt_part
                                       sep   = `, ` ) }]|.
       WHEN cs_kind-context.
-        LOOP AT t_entry INTO DATA(ls_entry).
-          DATA(lv_name) = COND string( WHEN ls_entry-name CA `:,{}[]"` OR ls_entry-name IS INITIAL
-                                       THEN quote( ls_entry-name )
-                                       ELSE ls_entry-name ).
-          INSERT |{ lv_name }: { ls_entry-value->to_string( ) }| INTO TABLE lt_part.
+        LOOP AT t_entry INTO ls_entry.
+          IF ls_entry-name CA `:,{}[]"` OR ls_entry-name IS INITIAL.
+            temp44 = quote( ls_entry-name ).
+          ELSE.
+            temp44 = ls_entry-name.
+          ENDIF.
+          lv_name = temp44.
+          temp45 = |{ lv_name }: { ls_entry-value->to_string( ) }|.
+          INSERT temp45 INTO TABLE lt_part.
         ENDLOOP.
         result = |\{{ concat_lines_of( table = lt_part
                                        sep   = `, ` ) }\}|.

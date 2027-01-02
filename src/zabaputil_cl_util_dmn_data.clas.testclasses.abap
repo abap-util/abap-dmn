@@ -7,7 +7,7 @@ CLASS ltcl_data DEFINITION FINAL
         quantity TYPE i,
         item     TYPE string,
       END OF ty_s_line.
-    TYPES ty_t_line TYPE STANDARD TABLE OF ty_s_line WITH EMPTY KEY.
+    TYPES ty_t_line TYPE STANDARD TABLE OF ty_s_line WITH DEFAULT KEY.
     TYPES:
       BEGIN OF ty_s_order,
         customer     TYPE string,
@@ -41,6 +41,9 @@ CLASS ltcl_data IMPLEMENTATION.
     DATA lv_packed TYPE p LENGTH 10 DECIMALS 3 VALUE `12.500`.
     DATA lv_float  TYPE f VALUE `0.5`.
     DATA lv_dec    TYPE decfloat34 VALUE `0.1`.
+    DATA temp1 TYPE decfloat34.
+    DATA lo_number TYPE REF TO zabaputil_cl_util_dmn_value.
+    DATA lv_text TYPE string.
 
     cl_abap_unit_assert=>assert_equals( exp = `-7`
                                         act = zabaputil_cl_util_dmn_data=>from_abap( lv_int )->to_string( ) ).
@@ -51,7 +54,8 @@ CLASS ltcl_data IMPLEMENTATION.
     cl_abap_unit_assert=>assert_equals( exp = `0.1`
                                         act = zabaputil_cl_util_dmn_data=>from_abap( lv_dec )->to_string( ) ).
 
-    DATA(lo_number) = zabaputil_cl_util_dmn_value=>number( CONV decfloat34( `1234.567` ) ).
+    temp1 = `1234.567`.
+    lo_number = zabaputil_cl_util_dmn_value=>number( temp1 ).
     zabaputil_cl_util_dmn_data=>to_abap( EXPORTING value = lo_number
                                          CHANGING  data  = lv_packed ).
     cl_abap_unit_assert=>assert_equals( exp = `1234.567`
@@ -60,7 +64,6 @@ CLASS ltcl_data IMPLEMENTATION.
                                          CHANGING  data  = lv_int ).
     cl_abap_unit_assert=>assert_equals( exp = 1235
                                         act = lv_int ).
-    DATA lv_text TYPE string.
     zabaputil_cl_util_dmn_data=>to_abap( EXPORTING value = lo_number
                                          CHANGING  data  = lv_text ).
     cl_abap_unit_assert=>assert_equals( exp = `1234.567`
@@ -123,17 +126,35 @@ CLASS ltcl_data IMPLEMENTATION.
 
   METHOD structure.
 
-    DATA(ls_order) = VALUE ty_s_order( customer     = `ACME GmbH`
-                                       order_amount = `1500.00`
-                                       express      = abap_true
-                                       ordered_on   = '20240131'
-                                       region       = `EU`
-                                       t_line       = VALUE #( ( quantity = 2 item = `Pump` )
-                                                               ( quantity = 1 item = `Valve` ) ) ).
+    DATA temp2 TYPE ty_s_order.
+    DATA temp1 TYPE ltcl_data=>ty_t_line.
+    DATA temp4 LIKE LINE OF temp1.
+    DATA ls_order LIKE temp2.
+    DATA temp3 TYPE string_table.
+    DATA lo_value TYPE REF TO zabaputil_cl_util_dmn_value.
+    CLEAR temp2.
+    temp2-customer = `ACME GmbH`.
+    temp2-order_amount = `1500.00`.
+    temp2-express = abap_true.
+    temp2-ordered_on = '20240131'.
+    temp2-region = `EU`.
+    CLEAR temp1.
+    temp4-quantity = 2.
+    temp4-item = `Pump`.
+    INSERT temp4 INTO TABLE temp1.
+    temp4-quantity = 1.
+    temp4-item = `Valve`.
+    INSERT temp4 INTO TABLE temp1.
+    temp2-t_line = temp1.
+    ls_order = temp2.
 
-    DATA(lo_value) = zabaputil_cl_util_dmn_data=>from_abap(
+    CLEAR temp3.
+    INSERT `Customer` INTO TABLE temp3.
+    INSERT `Order Amount` INTO TABLE temp3.
+    INSERT `Quantity` INTO TABLE temp3.
+    lo_value = zabaputil_cl_util_dmn_data=>from_abap(
                          data   = ls_order
-                         t_name = VALUE #( ( `Customer` ) ( `Order Amount` ) ( `Quantity` ) ) ).
+                         t_name = temp3 ).
 
     cl_abap_unit_assert=>assert_equals(
       exp = `{Customer: "ACME GmbH", Order Amount: 1500, express: true, ordered_on: date("2024-01-31"), ` &&
@@ -146,31 +167,69 @@ CLASS ltcl_data IMPLEMENTATION.
 
     DATA ls_order TYPE ty_s_order.
 
-    DATA(lo_value) = zabaputil_cl_util_dmn_value=>context( VALUE #(
-      ( name = `Customer` value = zabaputil_cl_util_dmn_value=>string( `Example AG` ) )
-      ( name = `Order Amount` value = zabaputil_cl_util_dmn_value=>number( CONV decfloat34( `99.5` ) ) )
-      ( name = `Unknown` value = zabaputil_cl_util_dmn_value=>number( 1 ) )
-      ( name = `t_line` value = zabaputil_cl_util_dmn_value=>list( VALUE #(
-          ( zabaputil_cl_util_dmn_value=>context( VALUE #(
-              ( name = `quantity` value = zabaputil_cl_util_dmn_value=>number( 3 ) )
-              ( name = `item` value = zabaputil_cl_util_dmn_value=>string( `Pump` ) ) ) ) ) ) ) ) ) ).
+    DATA temp5 TYPE zabaputil_cl_util_dmn_value=>ty_t_entry.
+    DATA temp6 LIKE LINE OF temp5.
+    DATA temp8 TYPE decfloat34.
+    DATA temp9 TYPE zabaputil_cl_util_dmn_value=>ty_t_value.
+    DATA temp1 TYPE zabaputil_cl_util_dmn_value=>ty_t_entry.
+    DATA temp2 LIKE LINE OF temp1.
+    DATA lo_value TYPE REF TO zabaputil_cl_util_dmn_value.
+    DATA temp7 TYPE ty_s_order.
+    DATA temp11 TYPE ltcl_data=>ty_t_line.
+    DATA temp12 LIKE LINE OF temp11.
+    CLEAR temp5.
+    temp6-name = `Customer`.
+    temp6-value = zabaputil_cl_util_dmn_value=>string( `Example AG` ).
+    INSERT temp6 INTO TABLE temp5.
+    temp6-name = `Order Amount`.
+    temp8 = `99.5`.
+    temp6-value = zabaputil_cl_util_dmn_value=>number( temp8 ).
+    INSERT temp6 INTO TABLE temp5.
+    temp6-name = `Unknown`.
+    temp6-value = zabaputil_cl_util_dmn_value=>number( 1 ).
+    INSERT temp6 INTO TABLE temp5.
+    temp6-name = `t_line`.
+    CLEAR temp9.
+    CLEAR temp1.
+    temp2-name = `quantity`.
+    temp2-value = zabaputil_cl_util_dmn_value=>number( 3 ).
+    INSERT temp2 INTO TABLE temp1.
+    temp2-name = `item`.
+    temp2-value = zabaputil_cl_util_dmn_value=>string( `Pump` ).
+    INSERT temp2 INTO TABLE temp1.
+    INSERT zabaputil_cl_util_dmn_value=>context( temp1 ) INTO TABLE temp9.
+    temp6-value = zabaputil_cl_util_dmn_value=>list( temp9 ).
+    INSERT temp6 INTO TABLE temp5.
+    lo_value = zabaputil_cl_util_dmn_value=>context( temp5 ).
 
     lo_value->to_abap( CHANGING data = ls_order ).
 
+    CLEAR temp7.
+    temp7-customer = `Example AG`.
+    temp7-order_amount = `99.50`.
+    CLEAR temp11.
+    temp12-quantity = 3.
+    temp12-item = `Pump`.
+    INSERT temp12 INTO TABLE temp11.
+    temp7-t_line = temp11.
     cl_abap_unit_assert=>assert_equals(
-      exp = VALUE ty_s_order( customer     = `Example AG`
-                              order_amount = `99.50`
-                              t_line       = VALUE #( ( quantity = 3 item = `Pump` ) ) )
+      exp = temp7
       act = ls_order ).
 
   ENDMETHOD.
 
   METHOD table.
 
-    DATA lt_number TYPE STANDARD TABLE OF i WITH EMPTY KEY.
+    DATA lt_number TYPE STANDARD TABLE OF i WITH DEFAULT KEY.
 
-    lt_number = VALUE #( ( 1 ) ( 2 ) ( 3 ) ).
-    DATA(lo_list) = zabaputil_cl_util_dmn_data=>from_abap( lt_number ).
+    DATA temp8 LIKE lt_number.
+    DATA lo_list TYPE REF TO zabaputil_cl_util_dmn_value.
+    CLEAR temp8.
+    INSERT 1 INTO TABLE temp8.
+    INSERT 2 INTO TABLE temp8.
+    INSERT 3 INTO TABLE temp8.
+    lt_number = temp8.
+    lo_list = zabaputil_cl_util_dmn_data=>from_abap( lt_number ).
     cl_abap_unit_assert=>assert_equals( exp = `[1, 2, 3]`
                                         act = lo_list->to_string( ) ).
     CLEAR lt_number.
@@ -182,8 +241,10 @@ CLASS ltcl_data IMPLEMENTATION.
 
   METHOD reference.
 
-    DATA(lr_number) = NEW decfloat34( 42 ).
+    DATA lr_number TYPE REF TO decfloat34.
     DATA lr_unbound TYPE REF TO data.
+    CREATE DATA lr_number TYPE decfloat34.
+    lr_number->* = 42.
 
     cl_abap_unit_assert=>assert_equals( exp = `42`
                                         act = zabaputil_cl_util_dmn_data=>from_abap( lr_number )->to_string( ) ).

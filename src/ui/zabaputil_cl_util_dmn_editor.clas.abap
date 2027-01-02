@@ -21,7 +21,7 @@ CLASS zabaputil_cl_util_dmn_editor DEFINITION
       BEGIN OF ty_s_cell,
         text TYPE string,
       END OF ty_s_cell.
-    TYPES ty_t_cell TYPE STANDARD TABLE OF ty_s_cell WITH EMPTY KEY.
+    TYPES ty_t_cell TYPE STANDARD TABLE OF ty_s_cell WITH DEFAULT KEY.
 
     "! A rule of the decision table shown: one cell per column
     TYPES:
@@ -33,7 +33,7 @@ CLASS zabaputil_cl_util_dmn_editor DEFINITION
         t_output     TYPE ty_t_cell,
         t_annotation TYPE ty_t_cell,
       END OF ty_s_row.
-    TYPES ty_t_row TYPE STANDARD TABLE OF ty_s_row WITH EMPTY KEY.
+    TYPES ty_t_row TYPE STANDARD TABLE OF ty_s_row WITH DEFAULT KEY.
 
     "! A decision table to choose
     TYPES:
@@ -41,7 +41,7 @@ CLASS zabaputil_cl_util_dmn_editor DEFINITION
         key  TYPE string,
         text TYPE string,
       END OF ty_s_option.
-    TYPES ty_t_option TYPE STANDARD TABLE OF ty_s_option WITH EMPTY KEY.
+    TYPES ty_t_option TYPE STANDARD TABLE OF ty_s_option WITH DEFAULT KEY.
 
     "! An input data and the FEEL literal the decision is tried with
     TYPES:
@@ -50,7 +50,7 @@ CLASS zabaputil_cl_util_dmn_editor DEFINITION
         type_ref TYPE string,
         value    TYPE string,
       END OF ty_s_test.
-    TYPES ty_t_test TYPE STANDARD TABLE OF ty_s_test WITH EMPTY KEY.
+    TYPES ty_t_test TYPE STANDARD TABLE OF ty_s_test WITH DEFAULT KEY.
 
     "! A decision evaluated and the text of its value
     TYPES:
@@ -58,7 +58,7 @@ CLASS zabaputil_cl_util_dmn_editor DEFINITION
         name  TYPE string,
         value TYPE string,
       END OF ty_s_result.
-    TYPES ty_t_result TYPE STANDARD TABLE OF ty_s_result WITH EMPTY KEY.
+    TYPES ty_t_result TYPE STANDARD TABLE OF ty_s_result WITH DEFAULT KEY.
 
     " bound data
     DATA t_decision   TYPE ty_t_option.
@@ -162,12 +162,12 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
   METHOD z2ui5_if_app~main.
 
     me->client = client.
-    IF client->check_on_init( ).
+    IF client->check_on_init( ) IS NOT INITIAL.
       model_init( ).
       view_display( ).
-    ELSEIF client->check_on_navigated( ).
+    ELSEIF client->check_on_navigated( ) IS NOT INITIAL.
       view_display( ).
-    ELSEIF client->check_on_event( ).
+    ELSEIF client->check_on_event( ) IS NOT INITIAL.
       on_event( ).
     ENDIF.
 
@@ -175,7 +175,11 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
 
   METHOD view_display.
 
-    DATA(view) = z2ui5_cl_ui5_view_builder=>factory(
+    DATA view TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA page TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA bar TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA body TYPE REF TO z2ui5_cl_ui5_view_builder.
+    view = z2ui5_cl_ui5_view_builder=>factory(
         )->ele( n = `View` ns = `mvc`
             )->a( n = `xmlns`        v = `sap.m`
             )->a( n = `xmlns:mvc`    v = `sap.ui.core.mvc`
@@ -184,12 +188,12 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
             )->a( n = `displayBlock` v = `true`
             )->a( n = `height`       v = `100%` ).
 
-    DATA(page) = view->ele( `Page`
+    page = view->ele( `Page`
         )->a( n = `title`          v = `DMN Decision Table Editor`
         )->a( n = `showNavButton`  b = client->check_app_prev_stack( )
         )->a( n = `navButtonPress` v = client->_event_nav_app_leave( ) ).
 
-    DATA(bar) = page->ele( `subHeader`
+    bar = page->ele( `subHeader`
         )->ele( `OverflowToolbar` ).
     bar->tag( `Button`
         )->a( n = `text`  v = `Example`
@@ -214,7 +218,7 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
         )->a( n = `type`  v = `Emphasized`
         )->a( n = `press` v = client->_event( cs_event-download ) ).
 
-    DATA(body) = page->ele( `VBox`
+    body = page->ele( `VBox`
         )->a( n = `class` v = `sapUiSmallMargin` ).
 
     body->tag( `MessageStrip`
@@ -233,7 +237,26 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
 
   METHOD view_rules.
 
-    DATA(lv_index) = mv_decision.
+    DATA lv_index LIKE mv_decision.
+    DATA ls_table TYPE zabaputil_cl_util_dmn_model=>ty_s_decision_table.
+    FIELD-SYMBOLS <temp21> LIKE LINE OF ms_model-t_decision.
+    DATA temp22 LIKE sy-tabix.
+    DATA table TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA bar TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA policy TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA collect TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA columns TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA cells TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA ls_input LIKE LINE OF ls_table-t_input.
+      DATA lv_column TYPE i.
+    DATA ls_output LIKE LINE OF ls_table-t_output.
+      DATA temp46 TYPE string.
+        FIELD-SYMBOLS <temp23> LIKE LINE OF ms_model-t_decision.
+        DATA temp24 LIKE sy-tabix.
+      DATA lv_output LIKE temp46.
+    DATA lv_annotation LIKE LINE OF ls_table-t_annotation.
+    DATA actions TYPE REF TO z2ui5_cl_ui5_view_builder.
+    lv_index = mv_decision.
     IF lv_index = 0.
       parent->tag( `MessageStrip`
           )->a( n = `text`     v = `This model has no decision table.`
@@ -241,14 +264,20 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
           )->a( n = `showIcon` v = `true` ).
       RETURN.
     ENDIF.
-    DATA(ls_table) = ms_model-t_decision[ lv_index ]-decision_table.
+    temp22 = sy-tabix.
+    READ TABLE ms_model-t_decision INDEX lv_index ASSIGNING <temp21>.
+    sy-tabix = temp22.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    ls_table = <temp21>-decision_table.
 
-    DATA(table) = parent->ele( `Table`
+    table = parent->ele( `Table`
         )->a( n = `items`      v = |\{path: '{ client->_bind_path( t_row ) }', templateShareable: false\}|
         )->a( n = `noDataText` v = `No rules`
         )->a( n = `fixedLayout` v = `false` ).
 
-    DATA(bar) = table->ele( `headerToolbar`
+    bar = table->ele( `headerToolbar`
         )->ele( `OverflowToolbar` ).
     bar->tag( `Label`
         )->a( n = `text`     v = `Decision`
@@ -264,7 +293,7 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
     bar->tag( `Label`
         )->a( n = `text`     v = `Hit policy`
         )->a( n = `labelFor` v = `hitPolicy` ).
-    DATA(policy) = bar->ele( `Select`
+    policy = bar->ele( `Select`
         )->a( n = `id`          v = `hitPolicy`
         )->a( n = `selectedKey` v = client->_bind( hit_policy ) ).
     policy->tag( n = `Item` ns = `core`
@@ -291,7 +320,7 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
     bar->tag( `Label`
         )->a( n = `text`     v = `Aggregation`
         )->a( n = `labelFor` v = `aggregation` ).
-    DATA(collect) = bar->ele( `Select`
+    collect = bar->ele( `Select`
         )->a( n = `id`          v = `aggregation`
         )->a( n = `selectedKey` v = client->_bind( aggregation ) ).
     collect->tag( n = `Item` ns = `core`
@@ -315,8 +344,8 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
         )->a( n = `icon`  v = `sap-icon://add`
         )->a( n = `press` v = client->_event( cs_event-rule_add ) ).
 
-    DATA(columns) = table->ele( `columns` ).
-    DATA(cells) = table->ele( `items`
+    columns = table->ele( `columns` ).
+    cells = table->ele( `items`
         )->ele( `ColumnListItem`
             )->ele( `cells` ).
 
@@ -327,8 +356,8 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
     cells->tag( `Text`
         )->a( n = `text` v = `{RULE}` ).
 
-    LOOP AT ls_table-t_input INTO DATA(ls_input).
-      DATA(lv_column) = sy-tabix - 1.
+    LOOP AT ls_table-t_input INTO ls_input.
+      lv_column = sy-tabix - 1.
       columns->ele( `Column`
           )->tag( `Label`
               )->a( n = `text`   t = |When { ls_input-label }|
@@ -337,11 +366,22 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
           )->a( n = `value` v = |\{T_INPUT/{ lv_column }/TEXT\}| ).
     ENDLOOP.
 
-    LOOP AT ls_table-t_output INTO DATA(ls_output).
+    LOOP AT ls_table-t_output INTO ls_output.
       lv_column = sy-tabix - 1.
-      DATA(lv_output) = COND string( WHEN ls_output-label IS NOT INITIAL THEN ls_output-label
-                                     WHEN ls_output-name IS NOT INITIAL THEN ls_output-name
-                                     ELSE ms_model-t_decision[ lv_index ]-name ).
+      IF ls_output-label IS NOT INITIAL.
+        temp46 = ls_output-label.
+      ELSEIF ls_output-name IS NOT INITIAL.
+        temp46 = ls_output-name.
+      ELSE.
+        temp24 = sy-tabix.
+        READ TABLE ms_model-t_decision INDEX lv_index ASSIGNING <temp23>.
+        sy-tabix = temp24.
+        IF sy-subrc <> 0.
+          ASSERT 1 = 0.
+        ENDIF.
+        temp46 = <temp23>-name.
+      ENDIF.
+      lv_output = temp46.
       columns->ele( `Column`
           )->tag( `Label`
               )->a( n = `text`   t = |Then { lv_output }|
@@ -350,7 +390,7 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
           )->a( n = `value` v = |\{T_OUTPUT/{ lv_column }/TEXT\}| ).
     ENDLOOP.
 
-    LOOP AT ls_table-t_annotation INTO DATA(lv_annotation).
+    LOOP AT ls_table-t_annotation INTO lv_annotation.
       lv_column = sy-tabix - 1.
       columns->ele( `Column`
           )->tag( `Label`
@@ -364,7 +404,7 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
         )->a( n = `hAlign` v = `End`
         )->tag( `Text`
             )->a( n = `text` v = `Rule` ).
-    DATA(actions) = cells->ele( `HBox`
+    actions = cells->ele( `HBox`
         )->a( n = `justifyContent` v = `End` ).
     actions->tag( `Button`
         )->a( n = `icon`    v = `sap-icon://navigation-up-arrow`
@@ -389,14 +429,21 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
 
   METHOD view_test.
 
-    DATA(panel) = parent->ele( `Panel`
+    DATA panel TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA inputs TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA bar TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA columns TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA cells TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA results TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA messages TYPE REF TO z2ui5_cl_ui5_view_builder.
+    panel = parent->ele( `Panel`
         )->a( n = `headerText` v = `Try it`
         )->a( n = `class`      v = `sapUiSmallMarginTop` ).
 
-    DATA(inputs) = panel->ele( `Table`
+    inputs = panel->ele( `Table`
         )->a( n = `items`      v = client->_bind( t_test )
         )->a( n = `noDataText` v = `The model has no input data` ).
-    DATA(bar) = inputs->ele( `headerToolbar`
+    bar = inputs->ele( `headerToolbar`
         )->ele( `OverflowToolbar` ).
     bar->tag( `Title`
         )->a( n = `text`  v = `Inputs`
@@ -406,7 +453,7 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
         )->a( n = `text`  v = `Evaluate`
         )->a( n = `icon`  v = `sap-icon://play`
         )->a( n = `press` v = client->_event( cs_event-evaluate ) ).
-    DATA(columns) = inputs->ele( `columns` ).
+    columns = inputs->ele( `columns` ).
     columns->ele( `Column`
         )->tag( `Text`
             )->a( n = `text` v = `Input data` ).
@@ -416,7 +463,7 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
     columns->ele( `Column`
         )->tag( `Text`
             )->a( n = `text` v = `Value (a FEEL literal: "Business", 1500, true)` ).
-    DATA(cells) = inputs->ele( `items`
+    cells = inputs->ele( `items`
         )->ele( `ColumnListItem`
             )->ele( `cells` ).
     cells->tag( `Text`
@@ -427,7 +474,7 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
         )->a( n = `value`   v = `{VALUE}`
         )->a( n = `tooltip` v = `Value of {NAME}` ).
 
-    DATA(results) = panel->ele( `Table`
+    results = panel->ele( `Table`
         )->a( n = `items`      v = client->_bind( t_result )
         )->a( n = `noDataText` v = `Not evaluated yet`
         )->a( n = `class`      v = `sapUiSmallMarginTop` ).
@@ -454,7 +501,7 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
     cells->tag( `Text`
         )->a( n = `text` v = `{VALUE}` ).
 
-    DATA(messages) = panel->ele( `Table`
+    messages = panel->ele( `Table`
         )->a( n = `items`      v = client->_bind( t_message )
         )->a( n = `noDataText` v = `No messages`
         )->a( n = `class`      v = `sapUiSmallMarginTop` ).
@@ -489,12 +536,14 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
 
   METHOD source_display.
 
-    DATA(popup) = z2ui5_cl_ui5_view_builder=>factory(
+    DATA popup TYPE REF TO z2ui5_cl_ui5_view_builder.
+    DATA dialog TYPE REF TO z2ui5_cl_ui5_view_builder.
+    popup = z2ui5_cl_ui5_view_builder=>factory(
         )->ele( n = `FragmentDefinition` ns = `core`
             )->a( n = `xmlns`      v = `sap.m`
             )->a( n = `xmlns:core` v = `sap.ui.core` ).
 
-    DATA(dialog) = popup->ele( `Dialog`
+    dialog = popup->ele( `Dialog`
         )->a( n = `title`        v = `The model as XML`
         )->a( n = `contentWidth` v = `60rem` ).
     dialog->tag( `TextArea`
@@ -517,6 +566,24 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD on_event.
+            DATA lv_xml TYPE string.
+            DATA lv_index LIKE mv_decision.
+            FIELD-SYMBOLS <ls_table> TYPE zabaputil_cl_util_dmn_model=>ty_s_decision_table.
+            FIELD-SYMBOLS <temp25> LIKE LINE OF ms_model-t_decision.
+            DATA temp26 LIKE sy-tabix.
+            DATA temp47 TYPE zabaputil_cl_util_dmn_model=>ty_s_rule.
+            DATA ls_rule LIKE temp47.
+            DATA lv_number TYPE i.
+              DATA temp27 LIKE sy-subrc.
+              DATA temp28 LIKE sy-subrc.
+              DATA temp29 LIKE sy-tabix.
+            DATA temp48 TYPE i.
+            DATA lv_rule LIKE temp48.
+            FIELD-SYMBOLS <temp49> LIKE LINE OF ms_model-t_decision.
+            DATA temp50 LIKE sy-tabix.
+            DATA temp51 TYPE i.
+            DATA temp52 TYPE i.
+        DATA lx_error TYPE REF TO zabaputil_cx_util_dmn_error.
 
     TRY.
         CASE client->get_event( ).
@@ -534,7 +601,7 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
                                            type = `error` ).
               RETURN.
             ENDIF.
-            DATA(lv_xml) = zabaputil_cl_util_dmn_context=>conv_get_string_by_xstring(
+            lv_xml = zabaputil_cl_util_dmn_context=>conv_get_string_by_xstring(
                                zabaputil_cl_util_dmn_context=>conv_get_xstring_by_data_uri( upload ) ).
             CLEAR upload.
             model_set( lv_xml ).
@@ -568,19 +635,36 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
 
           WHEN cs_event-rule_add.
             table_keep( ).
-            DATA(lv_index) = mv_decision.
+            lv_index = mv_decision.
             IF lv_index = 0.
               RETURN.
             ENDIF.
-            ASSIGN ms_model-t_decision[ lv_index ]-decision_table TO FIELD-SYMBOL(<ls_table>).
+            temp26 = sy-tabix.
+            READ TABLE ms_model-t_decision INDEX lv_index ASSIGNING <temp25>.
+            sy-tabix = temp26.
+            IF sy-subrc <> 0.
+              ASSERT 1 = 0.
+            ENDIF.
+            ASSIGN <temp25>-decision_table TO <ls_table>.
             " a rule that matches everything, its outputs still to fill
-            DATA(ls_rule) = VALUE zabaputil_cl_util_dmn_model=>ty_s_rule( ).
-            DATA(lv_number) = lines( <ls_table>-t_rule ) + 1.
+            CLEAR temp47.
+            ls_rule = temp47.
+            lv_number = lines( <ls_table>-t_rule ) + 1.
             ls_rule-id = |rule_{ lv_number }|.
-            WHILE line_exists( <ls_table>-t_rule[ id = ls_rule-id ] ).
+            DO.
+              temp28 = sy-subrc.
+              temp29 = sy-tabix.
+              READ TABLE <ls_table>-t_rule WITH KEY id = ls_rule-id TRANSPORTING NO FIELDS.
+              temp27 = sy-subrc.
+              sy-subrc = temp28.
+              sy-tabix = temp29.
+              IF temp27 = 0.
+              ELSE.
+                EXIT.
+              ENDIF.
               lv_number = lv_number + 1.
               ls_rule-id = |rule_{ lv_number }|.
-            ENDWHILE.
+            ENDDO.
             DO lines( <ls_table>-t_input ) TIMES.
               INSERT `-` INTO TABLE ls_rule-t_input_entry.
             ENDDO.
@@ -596,19 +680,28 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
           WHEN cs_event-rule_delete.
             table_keep( ).
             lv_index = mv_decision.
-            DATA(lv_rule) = CONV i( client->get_event_arg( ) ).
+            temp48 = client->get_event_arg( ).
+            lv_rule = temp48.
             IF lv_index = 0 OR lv_rule < 1.
               RETURN.
             ENDIF.
-            DELETE ms_model-t_decision[ lv_index ]-decision_table-t_rule INDEX lv_rule.
+            temp50 = sy-tabix.
+            READ TABLE ms_model-t_decision INDEX lv_index ASSIGNING <temp49>.
+            sy-tabix = temp50.
+            IF sy-subrc <> 0.
+              ASSERT 1 = 0.
+            ENDIF.
+            DELETE <temp49>-decision_table-t_rule INDEX lv_rule.
             table_show( ).
 
           WHEN cs_event-rule_up.
-            rule_move( rule   = CONV #( client->get_event_arg( ) )
+            temp51 = client->get_event_arg( ).
+            rule_move( rule   = temp51
                        offset = -1 ).
 
           WHEN cs_event-rule_down.
-            rule_move( rule   = CONV #( client->get_event_arg( ) )
+            temp52 = client->get_event_arg( ).
+            rule_move( rule   = temp52
                        offset = 1 ).
 
           WHEN cs_event-evaluate.
@@ -617,7 +710,7 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
 
         ENDCASE.
 
-      CATCH zabaputil_cx_util_dmn_error INTO DATA(lx_error).
+      CATCH zabaputil_cx_util_dmn_error INTO lx_error.
         CLEAR upload.
         client->message_box_display( text = lx_error->get_text( )
                                      type = `error` ).
@@ -630,21 +723,43 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
     DATA lt_lost TYPE string_table.
 
     " raises for a text that is no DMN model: the model shown stays
-    DATA(ls_model) = zabaputil_cl_util_dmn_parse=>parse( xml ).
+    DATA ls_model TYPE zabaputil_cl_util_dmn_model=>ty_s_definitions.
+    DATA ls_decision LIKE LINE OF ms_model-t_decision.
+      DATA temp53 TYPE zabaputil_cl_util_dmn_editor=>ty_s_option.
+      FIELD-SYMBOLS <temp54> LIKE LINE OF t_decision.
+      DATA temp55 LIKE sy-tabix.
+    DATA ls_input_data LIKE LINE OF ms_model-t_input_data.
+      DATA temp56 TYPE zabaputil_cl_util_dmn_editor=>ty_s_test.
+    DATA lv_skipped LIKE LINE OF ms_model-t_skipped.
+      DATA temp57 LIKE sy-subrc.
+      DATA temp58 LIKE LINE OF lt_lost.
+    DATA temp1 TYPE xsdboolean.
+    DATA temp59 TYPE string.
+    ls_model = zabaputil_cl_util_dmn_parse=>parse( xml ).
     ms_model = ls_model.
 
     CLEAR: t_decision, decision_key, t_test, result, t_result, t_message.
-    LOOP AT ms_model-t_decision INTO DATA(ls_decision)
+    LOOP AT ms_model-t_decision INTO ls_decision
          WHERE kind = zabaputil_cl_util_dmn_model=>cs_kind-decision_table.
-      INSERT VALUE #( key  = |{ sy-tabix }|
-                      text = ls_decision-name ) INTO TABLE t_decision.
+      CLEAR temp53.
+      temp53-key = |{ sy-tabix }|.
+      temp53-text = ls_decision-name.
+      INSERT temp53 INTO TABLE t_decision.
     ENDLOOP.
     IF t_decision IS NOT INITIAL.
-      decision_key = t_decision[ 1 ]-key.
+      temp55 = sy-tabix.
+      READ TABLE t_decision INDEX 1 ASSIGNING <temp54>.
+      sy-tabix = temp55.
+      IF sy-subrc <> 0.
+        ASSERT 1 = 0.
+      ENDIF.
+      decision_key = <temp54>-key.
     ENDIF.
-    LOOP AT ms_model-t_input_data INTO DATA(ls_input_data).
-      INSERT VALUE #( name     = ls_input_data-name
-                      type_ref = ls_input_data-type_ref ) INTO TABLE t_test.
+    LOOP AT ms_model-t_input_data INTO ls_input_data.
+      CLEAR temp56.
+      temp56-name = ls_input_data-name.
+      temp56-type_ref = ls_input_data-type_ref.
+      INSERT temp56 INTO TABLE t_test.
     ENDLOOP.
 
     " what the file holds and the model does not: lost on download
@@ -657,8 +772,10 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
     IF xml CS `extensionElements`.
       INSERT `extension elements` INTO TABLE lt_lost.
     ENDIF.
-    LOOP AT ms_model-t_skipped INTO DATA(lv_skipped).
-      IF NOT line_exists( lt_lost[ table_line = lv_skipped ] ).
+    LOOP AT ms_model-t_skipped INTO lv_skipped.
+      READ TABLE lt_lost WITH KEY table_line = lv_skipped TRANSPORTING NO FIELDS.
+      temp57 = sy-subrc.
+      IF NOT temp57 = 0.
         INSERT lv_skipped INTO TABLE lt_lost.
       ENDIF.
     ENDLOOP.
@@ -666,19 +783,30 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
          WHERE kind <> zabaputil_cl_util_dmn_model=>cs_kind-decision_table
            AND kind <> zabaputil_cl_util_dmn_model=>cs_kind-literal
            AND kind <> zabaputil_cl_util_dmn_model=>cs_kind-none.
-      INSERT |the { ls_decision-kind } of { ls_decision-name }| INTO TABLE lt_lost.
+      temp58 = |the { ls_decision-kind } of { ls_decision-name }|.
+      INSERT temp58 INTO TABLE lt_lost.
     ENDLOOP.
-    note_visible = xsdbool( lt_lost IS NOT INITIAL ).
-    note = COND #( WHEN lt_lost IS NOT INITIAL
-                   THEN |This file holds what the editor does not keep - a download is without: | &&
-                        concat_lines_of( table = lt_lost
-                                         sep   = `, ` ) && `.` ).
+    temp1 = boolc( lt_lost IS NOT INITIAL ).
+    note_visible = temp1.
+    IF lt_lost IS NOT INITIAL.
+      temp59 = |This file holds what the editor does not keep - a download is without: | &&
+concat_lines_of( table = lt_lost
+sep = `, ` ) && `.`.
+    ELSE.
+      CLEAR temp59.
+    ENDIF.
+    note = temp59.
 
     table_show( ).
 
   ENDMETHOD.
 
   METHOD table_show.
+    DATA ls_table TYPE zabaputil_cl_util_dmn_model=>ty_s_decision_table.
+    FIELD-SYMBOLS <temp30> LIKE LINE OF ms_model-t_decision.
+    DATA temp31 LIKE sy-tabix.
+    DATA ls_rule LIKE LINE OF ls_table-t_rule.
+      DATA temp60 TYPE zabaputil_cl_util_dmn_editor=>ty_s_row.
 
     " the decision chosen becomes the one shown; a result is that of other rules
     CLEAR: t_row, hit_policy, aggregation, mv_decision, result, t_result, t_message.
@@ -690,19 +818,24 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
       mv_decision = 0.
       RETURN.
     ENDIF.
-    DATA(ls_table) = ms_model-t_decision[ mv_decision ]-decision_table.
+    temp31 = sy-tabix.
+    READ TABLE ms_model-t_decision INDEX mv_decision ASSIGNING <temp30>.
+    sy-tabix = temp31.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    ls_table = <temp30>-decision_table.
 
     hit_policy  = ls_table-hit_policy.
     aggregation = ls_table-aggregation.
-    LOOP AT ls_table-t_rule INTO DATA(ls_rule).
-      INSERT VALUE #( rule         = sy-tabix
-                      id           = ls_rule-id
-                      t_input      = cells( t_text  = ls_rule-t_input_entry
-                                            columns = lines( ls_table-t_input ) )
-                      t_output     = cells( t_text  = ls_rule-t_output_entry
-                                            columns = lines( ls_table-t_output ) )
-                      t_annotation = cells( t_text  = ls_rule-t_annotation
-                                            columns = lines( ls_table-t_annotation ) ) ) INTO TABLE t_row.
+    LOOP AT ls_table-t_rule INTO ls_rule.
+      CLEAR temp60.
+      temp60-rule = sy-tabix.
+      temp60-id = ls_rule-id.
+      temp60-t_input = cells( t_text = ls_rule-t_input_entry columns = lines( ls_table-t_input ) ).
+      temp60-t_output = cells( t_text = ls_rule-t_output_entry columns = lines( ls_table-t_output ) ).
+      temp60-t_annotation = cells( t_text = ls_rule-t_annotation columns = lines( ls_table-t_annotation ) ).
+      INSERT temp60 INTO TABLE t_row.
     ENDLOOP.
 
   ENDMETHOD.
@@ -710,40 +843,79 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
   METHOD table_keep.
 
     " what the user changed on the screen, into the model
-    DATA(lv_index) = mv_decision.
+    DATA lv_index LIKE mv_decision.
+    FIELD-SYMBOLS <ls_table> TYPE zabaputil_cl_util_dmn_model=>ty_s_decision_table.
+    FIELD-SYMBOLS <temp32> LIKE LINE OF ms_model-t_decision.
+    DATA temp33 LIKE sy-tabix.
+    DATA temp61 TYPE zabaputil_cl_util_dmn_model=>ty_s_decision_table-aggregation.
+    DATA ls_row LIKE LINE OF t_row.
+      DATA temp62 TYPE zabaputil_cl_util_dmn_model=>ty_s_rule.
+    lv_index = mv_decision.
     IF lv_index = 0.
       RETURN.
     ENDIF.
-    ASSIGN ms_model-t_decision[ lv_index ]-decision_table TO FIELD-SYMBOL(<ls_table>).
+    temp33 = sy-tabix.
+    READ TABLE ms_model-t_decision INDEX lv_index ASSIGNING <temp32>.
+    sy-tabix = temp33.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    ASSIGN <temp32>-decision_table TO <ls_table>.
 
     <ls_table>-hit_policy  = hit_policy.
-    <ls_table>-aggregation = COND #( WHEN hit_policy = zabaputil_cl_util_dmn_model=>cs_hit_policy-collect
-                                     THEN aggregation ).
+    IF hit_policy = zabaputil_cl_util_dmn_model=>cs_hit_policy-collect.
+      temp61 = aggregation.
+    ELSE.
+      CLEAR temp61.
+    ENDIF.
+    <ls_table>-aggregation = temp61.
     CLEAR <ls_table>-t_rule.
-    LOOP AT t_row INTO DATA(ls_row).
-      INSERT VALUE #( id             = ls_row-id
-                      t_input_entry  = texts( ls_row-t_input )
-                      t_output_entry = texts( ls_row-t_output )
-                      t_annotation   = texts( ls_row-t_annotation ) ) INTO TABLE <ls_table>-t_rule.
+    LOOP AT t_row INTO ls_row.
+      CLEAR temp62.
+      temp62-id = ls_row-id.
+      temp62-t_input_entry = texts( ls_row-t_input ).
+      temp62-t_output_entry = texts( ls_row-t_output ).
+      temp62-t_annotation = texts( ls_row-t_annotation ).
+      INSERT temp62 INTO TABLE <ls_table>-t_rule.
     ENDLOOP.
 
   ENDMETHOD.
 
   METHOD rule_move.
+    DATA lv_index LIKE mv_decision.
+    FIELD-SYMBOLS <ls_table> TYPE zabaputil_cl_util_dmn_model=>ty_s_decision_table.
+    FIELD-SYMBOLS <temp34> LIKE LINE OF ms_model-t_decision.
+    DATA temp35 LIKE sy-tabix.
+    DATA lv_target TYPE i.
+    DATA ls_rule TYPE zabaputil_cl_util_dmn_model=>ty_s_rule.
+    FIELD-SYMBOLS <temp36> LIKE LINE OF <ls_table>-t_rule.
+    DATA temp37 LIKE sy-tabix.
 
     table_keep( ).
-    DATA(lv_index) = mv_decision.
+    lv_index = mv_decision.
     IF lv_index = 0.
       RETURN.
     ENDIF.
-    ASSIGN ms_model-t_decision[ lv_index ]-decision_table TO FIELD-SYMBOL(<ls_table>).
+    temp35 = sy-tabix.
+    READ TABLE ms_model-t_decision INDEX lv_index ASSIGNING <temp34>.
+    sy-tabix = temp35.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    ASSIGN <temp34>-decision_table TO <ls_table>.
 
-    DATA(lv_target) = rule + offset.
+    lv_target = rule + offset.
     IF rule < 1 OR rule > lines( <ls_table>-t_rule )
        OR lv_target < 1 OR lv_target > lines( <ls_table>-t_rule ).
       RETURN.
     ENDIF.
-    DATA(ls_rule) = <ls_table>-t_rule[ rule ].
+    temp37 = sy-tabix.
+    READ TABLE <ls_table>-t_rule INDEX rule ASSIGNING <temp36>.
+    sy-tabix = temp37.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    ls_rule = <temp36>.
     DELETE <ls_table>-t_rule INDEX rule.
     INSERT ls_rule INTO <ls_table>-t_rule INDEX lv_target.
     table_show( ).
@@ -753,31 +925,66 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
   METHOD evaluate.
 
     DATA lt_pair TYPE zabaputil_cl_util_dmn=>ty_t_pair.
+    DATA lv_index LIKE mv_decision.
+    DATA lo_dmn TYPE REF TO zabaputil_cl_util_dmn.
+    DATA ls_test LIKE LINE OF t_test.
+      DATA temp63 TYPE zabaputil_cl_util_dmn=>ty_s_pair.
+    DATA ls_decision TYPE zabaputil_cl_util_dmn_model=>ty_s_decision.
+    FIELD-SYMBOLS <temp38> LIKE LINE OF ms_model-t_decision.
+    DATA temp39 LIKE sy-tabix.
+    DATA temp64 TYPE string.
+    DATA ls_result TYPE zabaputil_cl_util_dmn=>ty_s_result.
+    DATA temp65 TYPE string.
+    DATA ls_value LIKE LINE OF ls_result-t_decision.
+      DATA temp66 TYPE zabaputil_cl_util_dmn_editor=>ty_s_result.
+      DATA temp40 TYPE zabaputil_cl_util_dmn_editor=>ty_s_result-value.
 
     CLEAR: result, t_result, t_message.
-    DATA(lv_index) = mv_decision.
+    lv_index = mv_decision.
     IF lv_index = 0.
       RETURN.
     ENDIF.
 
     " the model as it would be downloaded: what is evaluated is what is saved
-    DATA(lo_dmn) = zabaputil_cl_util_dmn=>load( zabaputil_cl_util_dmn_write=>write( ms_model ) ).
-    LOOP AT t_test INTO DATA(ls_test) WHERE value IS NOT INITIAL.
-      INSERT VALUE #( name  = ls_test-name
-                      value = ls_test-value ) INTO TABLE lt_pair.
+    lo_dmn = zabaputil_cl_util_dmn=>load( zabaputil_cl_util_dmn_write=>write( ms_model ) ).
+    LOOP AT t_test INTO ls_test WHERE value IS NOT INITIAL.
+      CLEAR temp63.
+      temp63-name = ls_test-name.
+      temp63-value = ls_test-value.
+      INSERT temp63 INTO TABLE lt_pair.
     ENDLOOP.
-    DATA(ls_decision) = ms_model-t_decision[ lv_index ].
-    DATA(ls_result) = lo_dmn->evaluate_pairs(
-                          decision = COND string( WHEN ls_decision-id IS NOT INITIAL THEN ls_decision-id
-                                                  ELSE ls_decision-name )
+    temp39 = sy-tabix.
+    READ TABLE ms_model-t_decision INDEX lv_index ASSIGNING <temp38>.
+    sy-tabix = temp39.
+    IF sy-subrc <> 0.
+      ASSERT 1 = 0.
+    ENDIF.
+    ls_decision = <temp38>.
+    IF ls_decision-id IS NOT INITIAL.
+      temp64 = ls_decision-id.
+    ELSE.
+      temp64 = ls_decision-name.
+    ENDIF.
+    ls_result = lo_dmn->evaluate_pairs(
+                          decision = temp64
                           t_pair   = lt_pair ).
 
-    result = COND #( WHEN ls_result-value IS BOUND THEN ls_result-value->to_string( )
-                     ELSE `null` ).
-    LOOP AT ls_result-t_decision INTO DATA(ls_value).
-      INSERT VALUE #( name  = ls_value-name
-                      value = COND #( WHEN ls_value-value IS BOUND THEN ls_value-value->to_string( )
-                                      ELSE `null` ) ) INTO TABLE t_result.
+    IF ls_result-value IS BOUND.
+      temp65 = ls_result-value->to_string( ).
+    ELSE.
+      temp65 = `null`.
+    ENDIF.
+    result = temp65.
+    LOOP AT ls_result-t_decision INTO ls_value.
+      CLEAR temp66.
+      temp66-name = ls_value-name.
+      IF ls_value-value IS BOUND.
+        temp40 = ls_value-value->to_string( ).
+      ELSE.
+        temp40 = `null`.
+      ENDIF.
+      temp66-value = temp40.
+      INSERT temp66 INTO TABLE t_result.
     ENDLOOP.
     t_message = ls_result-t_message.
 
@@ -785,34 +992,47 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
 
   METHOD download.
 
-    DATA(lv_base64) = zabaputil_cl_util_dmn_context=>conv_encode_x_base64(
+    DATA lv_base64 TYPE string.
+    DATA temp67 TYPE string_table.
+    DATA temp41 LIKE LINE OF temp67.
+    lv_base64 = zabaputil_cl_util_dmn_context=>conv_encode_x_base64(
                           zabaputil_cl_util_dmn_context=>conv_get_xstring_by_string(
                               zabaputil_cl_util_dmn_write=>write( ms_model ) ) ).
 
+    CLEAR temp67.
+    temp41 = |data:application/xml;base64,{ lv_base64 }|.
+    INSERT temp41 INTO TABLE temp67.
+    INSERT mv_file_name INTO TABLE temp67.
     client->follow_up_action( val   = z2ui5_if_client=>cs_event-download_b64_file
-                              t_arg = VALUE #( ( |data:application/xml;base64,{ lv_base64 }| )
-                                               ( mv_file_name ) ) ).
+                              t_arg = temp67 ).
 
   ENDMETHOD.
 
   METHOD cells.
 
     " one cell per column: a rule with fewer entries gets empty ones
-    LOOP AT t_text INTO DATA(lv_text).
+    DATA lv_text LIKE LINE OF t_text.
+      DATA temp69 TYPE zabaputil_cl_util_dmn_editor=>ty_s_cell.
+      DATA temp70 TYPE zabaputil_cl_util_dmn_editor=>ty_s_cell.
+    LOOP AT t_text INTO lv_text.
       IF sy-tabix > columns.
         EXIT.
       ENDIF.
-      INSERT VALUE #( text = lv_text ) INTO TABLE result.
+      CLEAR temp69.
+      temp69-text = lv_text.
+      INSERT temp69 INTO TABLE result.
     ENDLOOP.
     WHILE lines( result ) < columns.
-      INSERT VALUE #( ) INTO TABLE result.
+      CLEAR temp70.
+      INSERT temp70 INTO TABLE result.
     ENDWHILE.
 
   ENDMETHOD.
 
   METHOD texts.
 
-    LOOP AT t_cell INTO DATA(ls_cell).
+    DATA ls_cell LIKE LINE OF t_cell.
+    LOOP AT t_cell INTO ls_cell.
       INSERT ls_cell-text INTO TABLE result.
     ENDLOOP.
 
@@ -858,11 +1078,21 @@ CLASS zabaputil_cl_util_dmn_editor IMPLEMENTATION.
   ENDMETHOD.
 
   METHOD model_init.
+    DATA temp71 TYPE zabaputil_cl_util_dmn_editor=>ty_t_test.
+    DATA temp72 LIKE LINE OF temp71.
 
     mv_file_name = `discount.dmn`.
     model_set( example( ) ).
-    t_test = VALUE #( ( name = `Customer`     type_ref = `string` value = `"Business"` )
-                      ( name = `Order Amount` type_ref = `number` value = `1500` ) ).
+    CLEAR temp71.
+    temp72-name = `Customer`.
+    temp72-type_ref = `string`.
+    temp72-value = `"Business"`.
+    INSERT temp72 INTO TABLE temp71.
+    temp72-name = `Order Amount`.
+    temp72-type_ref = `number`.
+    temp72-value = `1500`.
+    INSERT temp72 INTO TABLE temp71.
+    t_test = temp71.
 
   ENDMETHOD.
 
