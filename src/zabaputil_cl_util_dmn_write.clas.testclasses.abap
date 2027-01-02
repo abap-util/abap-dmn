@@ -13,6 +13,7 @@ CLASS ltcl_write DEFINITION FINAL
     METHODS round_trip_of_a_file FOR TESTING.
     METHODS round_trip_of_a_model FOR TESTING.
     METHODS special_characters FOR TESTING.
+    METHODS line_breaks FOR TESTING.
     METHODS versions FOR TESTING.
     METHODS unknown_kind FOR TESTING.
     METHODS empty_model FOR TESTING.
@@ -169,6 +170,26 @@ CLASS ltcl_write IMPLEMENTATION.
     cl_abap_unit_assert=>assert_true( xsdbool( lv_xml CS `<text>"R&amp;D", "&lt;none&gt;"</text>` ) ).
     cl_abap_unit_assert=>assert_equals( exp = ls_model
                                         act = zabaputil_cl_util_dmn_parse=>parse( lv_xml ) ).
+
+  ENDMETHOD.
+
+  METHOD line_breaks.
+
+    " a modeller writes a name of two lines - a reader of XML turns a line
+    " break or a tab written as such in an attribute into a blank, and a
+    " carriage return in a text into a line feed
+    DATA(ls_model) = model( ).
+    ASSIGN ls_model-t_decision[ 1 ] TO FIELD-SYMBOL(<ls_decision>).
+    <ls_decision>-name = |Shipping\nCost|.
+    <ls_decision>-decision_table-t_annotation = VALUE #( ( |Why\tso| ) ( `` ) ).
+    ASSIGN <ls_decision>-decision_table-t_rule[ 1 ] TO FIELD-SYMBOL(<ls_rule>).
+    <ls_rule>-t_annotation = VALUE #( ( |one\r\ntwo| ) ( `` ) ).
+
+    DATA(lv_xml) = zabaputil_cl_util_dmn_write=>write( ls_model ).
+
+    cl_abap_unit_assert=>assert_true( xsdbool( lv_xml CS `name="Shipping&#10;Cost"` ) ).
+    cl_abap_unit_assert=>assert_true( xsdbool( lv_xml CS `name="Why&#9;so"` ) ).
+    cl_abap_unit_assert=>assert_true( xsdbool( lv_xml CS |<text>one&#13;\ntwo</text>| ) ).
 
   ENDMETHOD.
 

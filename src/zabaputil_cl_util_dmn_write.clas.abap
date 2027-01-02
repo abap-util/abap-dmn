@@ -47,6 +47,14 @@ CLASS zabaputil_cl_util_dmn_write DEFINITION
       RETURNING
         VALUE(result) TYPE string.
 
+    "! The text of an attribute: a line break or a tab as a reference, a
+    "! reader turns one written as such into a blank
+    METHODS attribute_text
+      IMPORTING
+        val           TYPE string
+      RETURNING
+        VALUE(result) TYPE string.
+
     METHODS text_element
       IMPORTING
         level      TYPE i
@@ -128,11 +136,24 @@ CLASS zabaputil_cl_util_dmn_write IMPLEMENTATION.
     IF value IS INITIAL.
       RETURN.
     ENDIF.
-    DATA(lv_value) = replace( val  = xml_text( value )
-                              sub  = `"`
-                              with = `&quot;`
-                              occ  = 0 ).
-    result = | { name }="{ lv_value }"|.
+    result = | { name }="{ attribute_text( value ) }"|.
+
+  ENDMETHOD.
+
+  METHOD attribute_text.
+
+    result = replace( val  = xml_text( val )
+                      sub  = `"`
+                      with = `&quot;`
+                      occ  = 0 ).
+    result = replace( val  = result
+                      sub  = |\n|
+                      with = `&#10;`
+                      occ  = 0 ).
+    result = replace( val  = result
+                      sub  = |\t|
+                      with = `&#9;`
+                      occ  = 0 ).
 
   ENDMETHOD.
 
@@ -150,6 +171,11 @@ CLASS zabaputil_cl_util_dmn_write IMPLEMENTATION.
     result = replace( val  = result
                       sub  = `>`
                       with = `&gt;`
+                      occ  = 0 ).
+    " a reader turns a carriage return written as such into a line feed
+    result = replace( val  = result
+                      sub  = |\r|
+                      with = `&#13;`
                       occ  = 0 ).
 
   ENDMETHOD.
@@ -348,10 +374,7 @@ CLASS zabaputil_cl_util_dmn_write IMPLEMENTATION.
     LOOP AT table-t_annotation INTO DATA(lv_annotation).
       " the name is written even when empty: the column has to be there
       line( level = 3
-            text  = |<annotation name="{ replace( val  = xml_text( lv_annotation )
-                                                  sub  = `"`
-                                                  with = `&quot;`
-                                                  occ  = 0 ) }"/>| ).
+            text  = |<annotation name="{ attribute_text( lv_annotation ) }"/>| ).
     ENDLOOP.
 
     LOOP AT table-t_rule INTO DATA(ls_rule).
